@@ -543,3 +543,72 @@ button.primary:hover:not(:disabled) {
   font-size: 16px;
   font-weight: 700;
 }
+
+/* ---------- gratuité et fin de partie ---------- */
+.hud .free {
+  font-size: 13px;
+  padding: 8px 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.veil {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(120, 95, 80, 0.22);
+  backdrop-filter: blur(3px);
+  pointer-events: auto;
+  animation: rise 0.5s ease both;
+}
+
+.ending {
+  width: min(520px, calc(100% - 48px));
+  box-sizing: border-box;
+  padding: 30px 34px;
+  text-align: center;
+  display: grid;
+  gap: 14px;
+  justify-items: center;
+}
+
+.ending .label {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.ending h2 {
+  margin: 0;
+  font-size: 26px;
+}
+
+.ending p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.ending-stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 22px;
+  margin: 6px 0;
+}
+
+.ending-stats div {
+  display: grid;
+}
+
+.ending-stats b {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ending-stats small {
+  font-size: 11px;
+  color: var(--ink-soft);
+}

@@ -40,6 +40,17 @@ export interface Balance {
   offMapLinkDistM: number;
   modes: Record<Mode, ModeBalance>;
   milestones: number[];
+  /** Gratuité : l'objectif de fin de partie. */
+  free: {
+    /** part d'habitants desservis à partir de laquelle elle est proposée (il faut aussi le RER) */
+    unlockShare: number;
+    /** ce que la métropole verse par voyageur, à la place du billet */
+    compensation: number;
+    /** les transports gratuits attirent davantage */
+    demandBoost: number;
+    /** mois consécutifs sans déficit pour réussir */
+    monthsToWin: number;
+  };
 }
 
 /** Tous les réglages du jeu. Rien d'autre dans le code ne doit contenir de valeur d'équilibrage. */
@@ -64,4 +75,5 @@ export const BALANCE: Balance = {
     rer: { radius: 1000, capacity: 900, speedKmh: 60, speedFactor: 2.0, costKm: 120_000, costStop: 30_000, costVehicle: 500_000, upkeepVehicle: 18_000, upkeepKm: 1_000, unlockRiders: 600_000 },
   },
   milestones: [0.25, 0.5, 0.75],
+  free: { unlockShare: 0.75, compensation: 0.3, demandBoost: 1.25, monthsToWin: 12 },
 };

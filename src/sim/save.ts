@@ -36,6 +36,12 @@ function isState(s: unknown): s is GameState {
     Array.isArray(st.unlocked) &&
     st.unlocked.every((m) => MODES.includes(m)) &&
     Array.isArray(st.milestonesReached) &&
+    (st.free === undefined ||
+      (!!st.free &&
+        typeof st.free.offered === 'boolean' &&
+        typeof st.free.on === 'boolean' &&
+        typeof st.free.done === 'boolean' &&
+        Number.isInteger(st.free.months))) &&
     Array.isArray(st.lines) &&
     st.lines.every(
       (l) =>

@@ -23,6 +23,8 @@ export interface GameState {
   lineCounts: Record<Mode, number>;
   unlocked: Mode[];
   milestonesReached: number[];
+  /** Gratuité : proposée, en cours, mois consécutifs sans déficit, objectif atteint. */
+  free: { offered: boolean; on: boolean; months: number; done: boolean };
 }
 
 export type GameEvent =
@@ -30,6 +32,8 @@ export type GameEvent =
   | { type: 'unlock'; mode: Mode }
   | { type: 'milestone'; share: number }
   | { type: 'advice'; lineId: number }
+  | { type: 'free-offered' }
+  | { type: 'completed' }
   | { type: 'changed' };
 
 export type ActionResult =
@@ -66,6 +70,7 @@ export function newGameState(cityId: string, cityVersion = ''): GameState {
     lineCounts: { bus: 0, tram: 0, metro: 0, rer: 0 },
     unlocked: ['bus'],
     milestonesReached: [],
+    free: { offered: false, on: false, months: 0, done: false },
   };
 }
 
@@ -91,8 +96,10 @@ export class Game {
 
   constructor(readonly city: CityData, state?: GameState) {
     this.state = state ?? newGameState(city.id, city.version);
+    // les parties d'avant la gratuité n'ont pas ce champ
+    this.state.free ??= { offered: false, on: false, months: 0, done: false };
     this.router = createRouter(city);
-    this.stats = computeStats(city, this.state.lines);
+    this.stats = computeStats(city, this.state.lines, this.state.free.on);
   }
 
   on(cb: (e: GameEvent) => void): () => void {
@@ -105,7 +112,7 @@ export class Game {
   }
 
   private networkChanged(): void {
-    this.stats = computeStats(this.city, this.state.lines);
+    this.stats = computeStats(this.city, this.state.lines, this.state.free.on);
     this.emit({ type: 'changed' });
   }
 
@@ -119,6 +126,18 @@ export class Game {
 
   private canPay(cost: number): boolean {
     return this.canBuild() && cost <= this.state.money;
+  }
+
+  /** Passe à la gratuité ou revient aux billets. Possible dès qu'elle a été proposée, et réversible à volonté. */
+  setFreeFares(on: boolean): ActionResult {
+    const f = this.state.free;
+    if (!f.offered) return { ok: false, reason: 'locked' };
+    if (f.on !== on) {
+      f.on = on;
+      f.months = 0;
+      this.networkChanged();
+    }
+    return { ok: true };
   }
 
   setSpeed(s: Speed): void {
@@ -154,6 +173,18 @@ export class Game {
         this.emit({ type: 'milestone', share });
       }
     }
+    const f = s.free;
+    if (!f.offered && s.unlocked.includes('rer') && this.stats.servedShare >= BALANCE.free.unlockShare) {
+      f.offered = true;
+      this.emit({ type: 'free-offered' });
+    }
+    if (f.on) {
+      f.months = balance.net >= 0 ? f.months + 1 : 0;
+      if (!f.done && f.months >= BALANCE.free.monthsToWin) {
+        f.done = true;
+        this.emit({ type: 'completed' });
+      }
+    }
     if (s.money < 0) {
       let worst: { id: number; net: number } | null = null;
       for (const [id, st] of this.stats.perLine) {
@@ -170,7 +201,7 @@ export class Game {
     const route = this.router.route(mode, stops);
     if (!route) return null;
     const draft: Line = { id: -1, name: '', mode, color: '', stops, path: route.path, lengthM: route.lengthM, vehicles: 1 };
-    const stats = computeStats(this.city, [...this.state.lines, draft]);
+    const stats = computeStats(this.city, [...this.state.lines, draft], this.state.free.on);
     return {
       cost: buildCost(mode, route.lengthM, stops.length, 1),
       popCaptured: Math.round(stats.perLine.get(-1)!.popCaptured),

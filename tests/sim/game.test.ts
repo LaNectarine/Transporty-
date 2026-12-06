@@ -28,7 +28,11 @@ const passMonth = (game: Game) => {
 };
 
 const tramUnlock = BALANCE.modes.tram.unlockRiders;
+const freeRules = { ...BALANCE.free };
+const subsidyMax = BALANCE.subsidyMax;
 afterEach(() => {
+  BALANCE.subsidyMax = subsidyMax;
+  Object.assign(BALANCE.free, freeRules);
   BALANCE.modes.tram.unlockRiders = tramUnlock;
 });
 
@@ -215,5 +219,88 @@ describe('partie', () => {
     expect(new Set(game.state.lines.map((l) => l.color)).size).toBe(4);
     expect(dateLabel(0)).toBe('Janvier, an 1');
     expect(dateLabel(14)).toBe('Mars, an 2');
+  });
+});
+
+describe('gratuité', () => {
+  /** Une partie avancée : une ligne rentable, le RER débloqué. */
+  const advanced = () => {
+    const game = new Game(avenue());
+    game.createLine('bus', [stop(0), stop(4)]);
+    game.state.unlocked.push('rer');
+    return game;
+  };
+
+  it("n'est pas proposée en début de partie", () => {
+    const game = new Game(avenue());
+    game.createLine('bus', [stop(0), stop(4)]);
+    passMonth(game);
+    expect(game.state.free.offered).toBe(false);
+    expect(game.setFreeFares(true)).toMatchObject({ ok: false, reason: 'locked' });
+    expect(game.state.free.on).toBe(false);
+  });
+
+  it('est proposée une seule fois, quand le RER est débloqué et assez d’habitants desservis', () => {
+    const game = advanced();
+    const events = record(game);
+    BALANCE.free.unlockShare = game.stats.servedShare + 0.01;
+    passMonth(game);
+    expect(game.state.free.offered).toBe(false);
+    BALANCE.free.unlockShare = game.stats.servedShare;
+    passMonth(game);
+    passMonth(game);
+    expect(game.state.free.offered).toBe(true);
+    expect(events.filter((e) => e.type === 'free-offered')).toHaveLength(1);
+  });
+
+  it('remplace le billet par la compensation et attire plus de monde', () => {
+    const game = advanced();
+    game.state.free.offered = true;
+    const before = [...game.stats.perLine.values()][0];
+    expect(game.setFreeFares(true).ok).toBe(true);
+    const after = [...game.stats.perLine.values()][0];
+    expect(after.demand).toBeCloseTo(before.demand * BALANCE.free.demandBoost, 5);
+    expect(after.revenue).toBeCloseTo(after.riders * BALANCE.free.compensation, 5);
+    game.setFreeFares(false);
+    expect([...game.stats.perLine.values()][0].revenue).toBeCloseTo(before.revenue, 5);
+  });
+
+  it('est réussie après douze mois de suite sans déficit, annoncée une seule fois', () => {
+    const game = advanced();
+    const events = record(game);
+    game.state.free.offered = true;
+    BALANCE.free.compensation = 0.6; // la ligne reste bénéficiaire
+    game.setFreeFares(true);
+    for (let i = 0; i < 11; i++) passMonth(game);
+    expect(game.state.free).toMatchObject({ months: 11, done: false });
+    passMonth(game);
+    passMonth(game);
+    expect(game.state.free.done).toBe(true);
+    expect(events.filter((e) => e.type === 'completed')).toHaveLength(1);
+  });
+
+  it('repart de zéro après un mois en déficit ou un retour aux billets', () => {
+    const game = advanced();
+    game.state.free.offered = true;
+    BALANCE.free.compensation = 0.6;
+    game.setFreeFares(true);
+    passMonth(game);
+    passMonth(game);
+    expect(game.state.free.months).toBe(2);
+    BALANCE.free.compensation = 0; // plus aucune recette ni subvention : déficit
+    BALANCE.subsidyMax = 0;
+    game.setFreeFares(false);
+    game.setFreeFares(true);
+    expect(game.state.free.months).toBe(0);
+    passMonth(game);
+    expect(game.state.free.months).toBe(0);
+    expect(game.state.free.done).toBe(false);
+  });
+
+  it('accepte une partie sauvegardée avant la gratuité', () => {
+    const old = newGameState('toy');
+    delete (old as Partial<typeof old>).free;
+    const game = new Game(avenue(), old);
+    expect(game.state.free).toEqual({ offered: false, on: false, months: 0, done: false });
   });
 });

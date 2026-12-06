@@ -15,7 +15,9 @@ function near(a: Line, b: Line, dist: number): boolean {
 }
 
 /** Fréquentation mensuelle de chaque ligne (modèle agrégé, voir le document de conception). */
-export function computeStats(city: CityData, lines: Line[]): NetworkStats {
+export function computeStats(city: CityData, lines: Line[], free = false): NetworkStats {
+  const perRider = free ? BALANCE.free.compensation : BALANCE.fare;
+  const boost = free ? BALANCE.free.demandBoost : 1;
   const g = city.grid;
   const cells = lines.map((l) => lineCells(city, l));
   const sharers = new Map<number, number>();
@@ -53,7 +55,7 @@ export function computeStats(city: CityData, lines: Line[]): NetworkStats {
     lines.forEach((other, j) => {
       if (j !== i && near(l, other, BALANCE.transferDistM)) dest += BALANCE.transferShare * ownDest[j];
     });
-    const demand = pop[i] * BALANCE.tripsPerResident * Math.min(1, dest * BALANCE.destGain) * m.speedFactor;
+    const demand = pop[i] * BALANCE.tripsPerResident * Math.min(1, dest * BALANCE.destGain) * m.speedFactor * boost;
     const lengthKm = Math.max(0.1, l.lengthM / 1000);
     const capacity =
       (l.vehicles * m.capacity * BALANCE.turnover * BALANCE.serviceHoursPerMonth * m.speedKmh) / (2 * lengthKm);
@@ -65,7 +67,7 @@ export function computeStats(city: CityData, lines: Line[]): NetworkStats {
       riders,
       saturated: demand > capacity,
       popCaptured: pop[i],
-      revenue: riders * BALANCE.fare,
+      revenue: riders * perRider,
       upkeep: l.vehicles * m.upkeepVehicle + lengthKm * m.upkeepKm,
     });
   });

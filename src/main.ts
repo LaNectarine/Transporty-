@@ -2,6 +2,7 @@ import './ui/styles.css';
 import { loadCity } from './city/load';
 import type { CityData } from './city/types';
 import { createLinesView } from './render/linesView';
+import { showEnding } from './ui/ending';
 import { createOverlays } from './render/overlays';
 import { createTransitView } from './render/transitView';
 import { createView, type View } from './render/scene';
@@ -94,6 +95,14 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
       toasts.show(`Le ${MODE_NAME[e.mode]} est débloqué !`, `Votre réseau transporte plus de ${int(BALANCE.modes[e.mode].unlockRiders)} voyageurs par mois.`, 9);
     } else if (e.type === 'milestone') {
       toasts.show(`${percent(e.share)} des habitants desservis`, 'La ville vous remercie : la subvention augmente.');
+    } else if (e.type === 'free-offered') {
+      toasts.show(
+        'Et si les transports devenaient gratuits ?',
+        `Votre réseau est prêt. Avec le bouton « Passer à la gratuité », la métropole remplace les billets par ${BALANCE.free.compensation.toFixed(2).replace('.', ',')} € par voyageur. Tenez ${BALANCE.free.monthsToWin} mois sans déficit — et revenez en arrière quand vous voulez.`,
+        20,
+      );
+    } else if (e.type === 'completed') {
+      showEnding(ui, game, city.name);
     } else if (e.type === 'advice' && game.state.month - adviceMonth >= 6) {
       adviceMonth = game.state.month;
       const line = game.state.lines.find((l) => l.id === e.lineId);

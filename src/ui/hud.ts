@@ -1,3 +1,4 @@
+import { BALANCE } from '../sim/balance';
 import { monthlyBalance } from '../sim/economy';
 import { dateLabel, type Game, type Speed } from '../sim/game';
 import { el, euros, int, percent, signedEuros } from './dom';
@@ -17,6 +18,11 @@ export function createHud(parent: HTMLElement, game: Game): { refresh(): void; f
   money.box.appendChild(net);
   const riders = stat('Voyageurs / mois', 'hud-riders');
   const served = stat('Habitants desservis', 'hud-served');
+
+  // Gratuité : n'apparaît qu'une fois proposée par le jeu
+  const free = el('button', 'free hidden', '', { id: 'hud-free' });
+  free.addEventListener('click', () => game.setFreeFares(!game.state.free.on));
+  hud.appendChild(free);
 
   const date = el('div', 'stat date');
   const dateText = el('b', '', '', { id: 'hud-date' });
@@ -56,6 +62,14 @@ export function createHud(parent: HTMLElement, game: Game): { refresh(): void; f
     net.classList.toggle('low', balance.net < 0);
     riders.value.textContent = int(game.stats.totalRiders);
     served.value.textContent = percent(game.stats.servedShare);
+    const f = s.free;
+    const goal = BALANCE.free.monthsToWin;
+    free.classList.toggle('hidden', !f.offered);
+    free.classList.toggle('on', f.on);
+    free.textContent = !f.on ? 'Passer à la gratuité' : f.done ? 'Gratuité ✓' : `Gratuité · ${Math.min(f.months, goal)}/${goal} mois`;
+    free.title = f.on
+      ? 'Transports gratuits : la métropole verse une compensation par voyageur. Cliquez pour revenir aux billets.'
+      : `Plus de billets : la métropole verse ${BALANCE.free.compensation.toFixed(2).replace('.', ',')} € par voyageur et la fréquentation augmente. Tenez ${goal} mois de suite sans déficit. Réversible à tout moment.`;
     dateText.textContent = dateLabel(s.month);
     speeds.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.speed === String(s.speed)));
   };
