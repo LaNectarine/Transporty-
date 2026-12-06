@@ -27,6 +27,7 @@ import { createBuildTool } from './ui/buildTool';
 import { el, euros, int, percent } from './ui/dom';
 import { showHome, type HomeCity } from './ui/home';
 import { createHud } from './ui/hud';
+import { createJournal } from './ui/journal';
 import { createLinePanel } from './ui/linePanel';
 import { createToasts } from './ui/toasts';
 import { createToolbar } from './ui/toolbar';
@@ -41,7 +42,7 @@ declare global {
 
 const storage = safeStorage(() => window.localStorage);
 
-const MODE_NAME = { bus: 'bus', tram: 'tram', metro: 'métro', rer: 'RER' } as const;
+const MODE_NAME = { bus: 'bus', boat: 'bateau', tram: 'tram', metro: 'métro', rer: 'RER' } as const;
 
 function startGame(app: HTMLElement, view: View, city: CityData, saved: GameState | null): void {
   const game = new Game(city, saved ?? undefined);
@@ -157,7 +158,15 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
   let known = game.state.lines.length;
 
   const markers = createRequestMarkers(view, game);
-  createRequestsPanel(ui, game, {
+  // colonne de gauche : les lignes, puis le journal (quêtes et avancée)
+  const side = el('div', 'side');
+  ui.appendChild(side);
+  side.appendChild(ui.querySelector('.line-list')!);
+  const journal = createJournal(side, game, {
+    openBook: () => ui.querySelector<HTMLElement>('#hud-book')?.click(),
+    openDuel: city.transit?.length ? () => ui.querySelector<HTMLElement>('#hud-duel')?.click() : undefined,
+  });
+  createRequestsPanel(journal.quests, game, {
     onHover: (id) => markers.highlight(id),
     onShow: (req) => view.rig.frame([req.a, req.b].filter((p) => !!p).map((p) => [p.x, p.y])),
     onShowEvent: (ev) => view.rig.frame([[ev.place.x - 600, ev.place.y - 600], [ev.place.x + 600, ev.place.y + 600]]),

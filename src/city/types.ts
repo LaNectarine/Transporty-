@@ -35,6 +35,16 @@ export interface TransitLine {
   paths: Pt[][];
 }
 
+/** Mer navigable, en cases carrées : `mask[rangée][colonne]` vaut « 1 » en pleine eau. */
+export interface SeaGrid {
+  cell: number;
+  cols: number;
+  rows: number;
+  originX: number;
+  originY: number;
+  mask: string[];
+}
+
 export interface CityData {
   id: string;
   name: string;
@@ -58,5 +68,7 @@ export interface CityData {
   /** arrêts connus du réseau réel ; à défaut, on en suppose le long des lignes */
   /** multiplie la demande de transport : une petite ville reste jouable avec les mêmes prix */
   demandScale?: number;
+  /** présent dans une ville de bord de mer : permet les navettes maritimes */
+  sea?: SeaGrid;
   transitStops?: { x: number; y: number; mode: 'tram' | 'bus' }[];
 }

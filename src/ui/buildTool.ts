@@ -27,9 +27,10 @@ export interface BuildTool {
   draftStops(): number;
 }
 
-const MODE_LABEL: Record<Mode, string> = { bus: 'Bus', tram: 'Tram', metro: 'Métro', rer: 'RER' };
+const MODE_LABEL: Record<Mode, string> = { bus: 'Bus', boat: 'Navette', tram: 'Tram', metro: 'Métro', rer: 'RER' };
 const SNAP_HELP: Record<Mode, string> = {
   bus: "Posez l'arrêt plus près d'une rue.",
+  boat: 'La navette accoste au bord de l’eau : posez l’embarcadère plus près du rivage.',
   tram: "Le tram ne passe que par les rues principales : posez l'arrêt plus près de l'une d'elles.",
   metro: 'Posez la station dans la ville : elle s’aimante sur les lieux importants.',
   rer: 'Le RER suit les voies ferrées existantes : posez la gare plus près des voies.',

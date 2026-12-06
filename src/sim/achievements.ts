@@ -81,6 +81,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'first-tram', icon: '🚊', group: 'Modes', title: 'Sur les rails', text: 'Ouvrir une ligne de tram.', done: (p) => p.lines.some((l) => l.mode === 'tram') },
   { id: 'first-metro', icon: '🚇', group: 'Modes', title: 'Sous la ville', text: 'Ouvrir une ligne de métro.', done: (p) => p.lines.some((l) => l.mode === 'metro') },
   { id: 'first-rer', icon: '🚆', group: 'Modes', title: 'Au-delà de la carte', text: 'Ouvrir une ligne de RER.', done: (p) => p.lines.some((l) => l.mode === 'rer'), when: (c) => cityModes(c).includes('rer') },
+  { id: 'first-boat', icon: '⛴️', group: 'Modes', title: 'Larguez les amarres', text: 'Ouvrir une navette maritime.', done: (p) => p.lines.some((l) => l.mode === 'boat'), when: (c) => cityModes(c).includes('boat') },
   { id: 'all-modes', icon: '🎴', group: 'Modes', title: 'Toutes les familles', text: 'Une ligne de chaque mode en même temps.', done: (p) => cityModes(p.city).every((m) => p.lines.some((l) => l.mode === m)) },
   {
     id: 'full-line', icon: '🧃', group: 'Modes', title: 'À plein régime', text: 'Une ligne équipée du maximum de véhicules.',

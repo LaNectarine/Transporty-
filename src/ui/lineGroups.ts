@@ -1,6 +1,6 @@
 import { MODES, type Line, type Mode } from '../sim/types';
 
-export const MODE_LABEL: Record<Mode, string> = { bus: 'Bus', tram: 'Tram', metro: 'Métro', rer: 'RER' };
+export const MODE_LABEL: Record<Mode, string> = { bus: 'Bus', boat: 'Navettes', tram: 'Tram', metro: 'Métro', rer: 'RER' };
 
 /**
  * « Ligne 12 » → « 12 », « Métro M1 » → « M1 » : le mode est déjà donné par le groupe.
@@ -9,7 +9,7 @@ export const MODE_LABEL: Record<Mode, string> = { bus: 'Bus', tram: 'Tram', metr
 export function shortName(name: string): string {
   const clean = name.trim();
   const parts = clean.split(/\s+/);
-  if (parts.length === 2 && /^(ligne|bus|tram|métro|rer)$/i.test(parts[0])) return parts[1];
+  if (parts.length === 2 && /^(ligne|bus|navette|tram|métro|rer)$/i.test(parts[0])) return parts[1];
   return clean.length > 12 ? `${clean.slice(0, 11)}…` : clean;
 }
 

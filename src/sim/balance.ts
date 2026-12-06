@@ -139,6 +139,7 @@ export const BALANCE: Balance = {
   offMapPopShare: 0.4,
   modes: {
     bus: { radius: 350, capacity: 60, speedKmh: 18, speedFactor: 1.0, costKm: 8_000, costStop: 2_000, costVehicle: 25_000, upkeepVehicle: 2_500, upkeepKm: 100, maxVehicles: 8, appeal: 1, unlockRiders: 0 },
+    boat: { radius: 500, capacity: 150, speedKmh: 25, speedFactor: 1.3, costKm: 3_000, costStop: 40_000, costVehicle: 120_000, upkeepVehicle: 5_000, upkeepKm: 150, maxVehicles: 6, appeal: 2, unlockRiders: 120_000 },
     tram: { radius: 500, capacity: 200, speedKmh: 22, speedFactor: 1.4, costKm: 100_000, costStop: 20_000, costVehicle: 200_000, upkeepVehicle: 6_000, upkeepKm: 600, maxVehicles: 10, appeal: 2.5, unlockRiders: 250_000 },
     metro: { radius: 700, capacity: 500, speedKmh: 35, speedFactor: 2.0, costKm: 320_000, costStop: 100_000, costVehicle: 600_000, upkeepVehicle: 14_000, upkeepKm: 2_000, maxVehicles: 12, appeal: 5, unlockRiders: 500_000 },
     rer: { radius: 1000, capacity: 900, speedKmh: 60, speedFactor: 2.0, costKm: 200_000, costStop: 60_000, costVehicle: 800_000, upkeepVehicle: 18_000, upkeepKm: 1_000, maxVehicles: 8, appeal: 5, unlockRiders: 800_000 },
@@ -146,9 +147,9 @@ export const BALANCE: Balance = {
   milestones: [0.25, 0.5, 0.75],
   growthRise: 2,
   voiceEveryMonths: 3,
-  duel: { stopGapM: { bus: 350, tram: 500, metro: 800, rer: 2000 }, districtRadiusM: 400, bonus: 50000 },
+  duel: { stopGapM: { bus: 350, boat: 2000, tram: 500, metro: 800, rer: 2000 }, districtRadiusM: 400, bonus: 50000 },
   upgrades: {
-    lane: { speed: 1.25, demand: 1.08, cost: { bus: [30_000, 6_000], tram: [90_000, 18_000], metro: [250_000, 40_000], rer: [250_000, 25_000] } },
+    lane: { speed: 1.25, demand: 1.08, cost: { bus: [30_000, 6_000], boat: [60_000, 4_000], tram: [90_000, 18_000], metro: [250_000, 40_000], rer: [250_000, 25_000] } },
     long: { capacity: 1.4, upkeep: 1.15, cost: 0.4 },
     night: { demand: 1.12, upkeep: 1.12, cost: 0.5 },
     comfort: { appeal: 1.3, demand: 1.05, cost: 0.5 },
@@ -179,8 +180,8 @@ export const BALANCE: Balance = {
   growth: {
     everyMonths: 3,
     minPop: 40,
-    yearly: { bus: 0.005, tram: 0.015, metro: 0.025, rer: 0.015 },
-    cap: { bus: 0.05, tram: 0.15, metro: 0.3, rer: 0.15 },
+    yearly: { bus: 0.005, boat: 0.01, tram: 0.015, metro: 0.025, rer: 0.015 },
+    cap: { bus: 0.05, boat: 0.1, tram: 0.15, metro: 0.3, rer: 0.15 },
   },
   free: { unlockShare: 0.75, compensation: 0.35, demandBoost: 1.25, monthsToWin: 12 },
 };

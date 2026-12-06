@@ -66,9 +66,9 @@ const NEIGHBOURS: Persona[] = [
   ['Amandine', 'institutrice', '👩‍🏫'], ['Gérard', 'retraité', '👴'], ['Zoé', 'lycéenne', '👧'], ['Olivier', 'cuisinier', '🧑‍🍳'],
 ];
 
-const STOP_OF: Record<Mode, string> = { bus: 'son arrêt de bus', tram: 'sa station de tram', metro: 'sa station de métro', rer: 'sa gare RER' };
-const THE: Record<Mode, string> = { bus: 'le bus', tram: 'le tram', metro: 'le métro', rer: 'le train' };
-const MANY: Record<Mode, string> = { bus: 'bus', tram: 'trams', metro: 'métros', rer: 'trains' };
+const STOP_OF: Record<Mode, string> = { bus: 'son arrêt de bus', boat: 'son embarcadère', tram: 'sa station de tram', metro: 'sa station de métro', rer: 'sa gare RER' };
+const THE: Record<Mode, string> = { bus: 'le bus', boat: 'la navette', tram: 'le tram', metro: 'le métro', rer: 'le train' };
+const MANY: Record<Mode, string> = { bus: 'bus', boat: 'navettes', tram: 'trams', metro: 'métros', rer: 'trains' };
 
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 const pick = <T>(list: T[], rnd: () => number): T => list[Math.min(list.length - 1, Math.floor(rnd() * list.length))];

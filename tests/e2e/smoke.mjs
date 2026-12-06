@@ -80,8 +80,12 @@ try {
   await page.click('[data-action="new"]');
   await page.waitForFunction(() => window.__game?.city.id === 'noumea');
   check(true, 'la partie commence à Nouméa');
-  check((await page.$$eval('.modes [data-mode]', (b) => b.map((x) => x.dataset.mode).join())) === 'bus,tram,metro', 'pas de RER sans voie ferrée');
+  check((await page.$$eval('.modes [data-mode]', (b) => b.map((x) => x.dataset.mode).join())) === 'bus,boat,tram,metro', 'pas de RER sans voie ferrée');
   check(/Tanéo · 0\/3/.test(await text('#hud-duel')), 'le duel contre Tanéo compte trois manches');
+  check((await page.$$eval('.modes [data-mode]', (b) => b.map((x) => x.dataset.mode).join())).includes('boat'), 'la navette maritime est proposée à Nouméa');
+  await page.click('[data-tab="progress"]');
+  check(await page.locator('[data-goal="unlock"]').isVisible(), 'le journal montre l’avancée');
+  await page.click('[data-tab="quests"]');
   await page.reload();
   await ready();
   check(await page.locator('[data-city="noumea"].active').isVisible(), 'la dernière ville jouée est proposée au retour');

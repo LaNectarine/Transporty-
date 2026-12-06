@@ -40,7 +40,7 @@ licence ODbL). Les exports Overpass sont dans `data/osm/<ville>/` et `npm run im
 (déduite du trait de côte), parcs, bâtiments, lignes du réseau réel, et une estimation des habitants et des
 destinations par case de 250 m à partir des bâtiments. Les réglages de chaque ville sont dans `tools/osm/write.ts`.
 
-Une ville sans voie ferrée (Nouméa) se joue sans RER ; une petite ville reçoit un `demandScale` pour que les
+Une ville sans voie ferrée (Nouméa) se joue sans RER, une ville de bord de mer reçoit des navettes maritimes ; une petite ville reçoit un `demandScale` pour que les
 prix restent les mêmes partout.
 
 `npm run gen:city` réécrit ce fichier avec l'ancienne ville dessinée à la main (`tools/placeholder`).

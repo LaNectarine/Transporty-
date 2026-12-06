@@ -1,11 +1,11 @@
 import type { Pt } from '../city/types';
 
-export type Mode = 'bus' | 'tram' | 'metro' | 'rer';
-export const MODES: Mode[] = ['bus', 'tram', 'metro', 'rer'];
+export type Mode = 'bus' | 'boat' | 'tram' | 'metro' | 'rer';
+export const MODES: Mode[] = ['bus', 'boat', 'tram', 'metro', 'rer'];
 
-/** Les modes qu'une ville permet : pas de RER sans voie ferrée. */
-export function cityModes(city: { rails: { nodes: unknown[] } }): Mode[] {
-  return MODES.filter((m) => m !== 'rer' || city.rails.nodes.length > 1);
+/** Les modes qu'une ville permet : pas de RER sans voie ferrée, pas de navette sans mer. */
+export function cityModes(city: { rails: { nodes: unknown[] }; sea?: unknown }): Mode[] {
+  return MODES.filter((m) => (m !== 'rer' || city.rails.nodes.length > 1) && (m !== 'boat' || !!city.sea));
 }
 
 export interface Stop {

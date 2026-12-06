@@ -17,7 +17,7 @@ export interface Diagnosis {
 }
 
 /** Habitants par kilomètre en dessous desquels un mode a du mal à se remplir. */
-const THIN: Record<Line['mode'], number> = { bus: 1500, tram: 3500, metro: 6000, rer: 2500 };
+const THIN: Record<Line['mode'], number> = { bus: 1500, boat: 1200, tram: 3500, metro: 6000, rer: 2500 };
 
 /** Explique le solde d'une ligne : la décomposition, puis les causes classées par manque à gagner. */
 export function diagnose(line: Line, st: LineStats, free: boolean): Diagnosis {

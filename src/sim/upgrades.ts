@@ -64,18 +64,18 @@ export interface UpgradeInfo {
 /** Nom et effet d'une amélioration, selon le mode de la ligne. */
 export function upgradeInfo(mode: Mode, id: UpgradeId): UpgradeInfo {
   const u = BALANCE.upgrades;
-  const vehicles = mode === 'bus' ? 'bus' : mode === 'rer' ? 'trains' : 'rames';
+  const vehicles = mode === 'bus' ? 'bus' : mode === 'boat' ? 'bateaux' : mode === 'rer' ? 'trains' : 'rames';
   if (id === 'lane') {
-    const name = mode === 'bus' ? 'Couloir réservé' : mode === 'tram' ? 'Priorité aux feux' : 'Pilotage automatique';
+    const name = mode === 'boat' ? 'Vedettes rapides' : mode === 'bus' ? 'Couloir réservé' : mode === 'tram' ? 'Priorité aux feux' : 'Pilotage automatique';
     return { id, icon: '⚡', name, text: `${pct(u.lane.speed)} plus rapide, +${pct(u.lane.demand)} de voyageurs.` };
   }
   if (id === 'long') {
-    const name = mode === 'bus' ? 'Bus articulés' : mode === 'rer' ? 'Trains à deux étages' : 'Rames longues';
+    const name = mode === 'boat' ? 'Grands catamarans' : mode === 'bus' ? 'Bus articulés' : mode === 'rer' ? 'Trains à deux étages' : 'Rames longues';
     return { id, icon: '🚃', name, text: `+${pct(u.long.capacity)} de places, +${pct(u.long.upkeep)} d'entretien. Prochains ${vehicles} ${pct(1 + u.long.cost)} plus chers.` };
   }
   if (id === 'night') {
     return { id, icon: '🌙', name: 'Service de nuit', text: `+${pct(u.night.demand)} de voyageurs, +${pct(u.night.upkeep)} d'entretien des ${vehicles}.` };
   }
-  const name = mode === 'bus' ? 'Abris confortables' : 'Stations confortables';
+  const name = mode === 'boat' ? 'Pontons abrités' : mode === 'bus' ? 'Abris confortables' : 'Stations confortables';
   return { id, icon: '🪑', name, text: `+${pct(u.comfort.demand)} de voyageurs ; attire ${pct(u.comfort.appeal)} de plus face aux autres lignes.` };
 }

@@ -1,7 +1,8 @@
 import { BALANCE } from '../sim/balance';
 import { eventActive, servesEvent, type CityEvent } from '../sim/events';
 import type { Game } from '../sim/game';
-import type { Request } from '../sim/requests';
+import { residentsAround, type Request } from '../sim/requests';
+import type { CityData } from '../city/types';
 import { travelMinutes } from '../sim/travel';
 import type { Line } from '../sim/types';
 import { el, euros, int } from './dom';
@@ -32,6 +33,16 @@ export function timeStatus(req: Request, lines: Line[]): string {
   return now === null ? 'Pas encore relié' : `Aujourd’hui : ${now} min`;
 }
 
+/** Avancement d'une demande, de 0 à 1, quand il se mesure : habitants desservis, temps de trajet. */
+export function requestProgress(req: Request, lines: Line[], city: CityData): number | null {
+  if (req.kind === 'serve') return Math.min(1, residentsAround(city, lines, req.b).served / BALANCE.requests.serveGoal);
+  if (req.kind === 'time') {
+    const now = travelMinutes(lines, req.a!, req.b);
+    return now === null ? 0 : Math.min(1, (req.minutes ?? 0) / now);
+  }
+  return null;
+}
+
 export function requestText(req: Request): string {
   if (req.story) return req.story.text;
   if (req.kind === 'time') return `⏱️ Défi de trajet : ${req.minutes} minutes au plus, attente et correspondances comprises.`;
@@ -58,7 +69,12 @@ export function createRequestsPanel(
     const ev = game.state.events.current;
     const month = game.state.month;
     const served = !!ev && servesEvent(game.state.lines, ev);
-    const status = (r: Request) => (r.kind === 'time' ? timeStatus(r, game.state.lines) : '');
+    const status = (r: Request) =>
+      r.kind === 'time'
+        ? timeStatus(r, game.state.lines)
+        : r.kind === 'serve'
+        ? `${Math.round(residentsAround(game.city, game.state.lines, r.b).served * 100)} % desservis (objectif ${Math.round(BALANCE.requests.serveGoal * 100)} %)`
+        : '';
     const k = active.map((r) => r.id + status(r)).join(',') + (ev ? `|${ev.id}:${ev.start - month}:${served}:${ev.paid}` : '');
     if (k === key) return;
     key = k;
@@ -111,7 +127,16 @@ export function createRequestsPanel(
       head.append(el('b', '', requestTitle(req)), close);
       const foot = el('div', 'foot');
       foot.append(el('span', 'reward', `Prime ${euros(req.reward)}`), el('small', '', status(req) || 'Voir sur la carte'));
-      card.append(head, el('p', '', requestText(req)), foot);
+      card.append(head, el('p', '', requestText(req)));
+      const ratio = requestProgress(req, game.state.lines, game.city);
+      if (ratio !== null) {
+        const bar = el('div', 'bar');
+        const fill = el('i');
+        fill.style.width = `${Math.round(ratio * 100)}%`;
+        bar.appendChild(fill);
+        card.appendChild(bar);
+      }
+      card.appendChild(foot);
       card.addEventListener('mouseenter', () => opts.onHover(req.id));
       card.addEventListener('mouseleave', () => opts.onHover(null));
       card.addEventListener('click', () => opts.onShow(req));

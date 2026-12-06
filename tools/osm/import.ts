@@ -1,4 +1,4 @@
-import type { CityData, Graph, OffMapStation, Pt, RoadClass, TransitLine } from '../../src/city/types';
+import type { SeaGrid, CityData, Graph, OffMapStation, Pt, RoadClass, TransitLine } from '../../src/city/types';
 
 /** Élément d'une réponse Overpass (`out geom`). */
 export interface OsmElement {
@@ -47,14 +47,16 @@ const SPARE_COLOURS = ['#3fa7a0', '#c96f8f', '#7d8fd6', '#b0a13c', '#d07f5a', '#
 
 /** Taille des cases (m) qui servent à reconnaître la mer. */
 const SEA_CELL = 6;
+/** Taille des cases (m) où les navettes naviguent : un multiple de SEA_CELL. */
+const SEA_NAV_CELL = 60;
 
 /**
  * La mer, déduite du trait de côte : dans les données, la terre est toujours à gauche du trait.
  * La carte est découpée en petites cases ; le trait fait barrage, chaque zone fermée est classée
  * mer ou terre selon le côté du trait qu'elle touche le plus, puis la mer est rendue en bandes.
  */
-function seaPolygons(coast: Pt[][], b: { minX: number; minY: number; maxX: number; maxY: number }): Pt[][] {
-  if (coast.length === 0) return [];
+function seaPolygons(coast: Pt[][], b: { minX: number; minY: number; maxX: number; maxY: number }): { polys: Pt[][]; nav?: SeaGrid } {
+  if (coast.length === 0) return { polys: [] };
   const cols = Math.ceil((b.maxX - b.minX) / SEA_CELL);
   const rows = Math.ceil((b.maxY - b.minY) / SEA_CELL);
   const zone = new Int32Array(cols * rows); // 0 = pas encore vu, -1 = trait de côte
@@ -145,7 +147,21 @@ function seaPolygons(coast: Pt[][], b: { minX: number; minY: number; maxX: numbe
     for (const [key, v] of open) if (!next.has(key)) close(v, r);
     open = next;
   }
-  return out;
+  // grille de navigation : une case compte quand elle est presque entièrement en mer
+  const N = SEA_NAV_CELL / SEA_CELL;
+  const navCols = Math.floor(cols / N);
+  const navRows = Math.floor(rows / N);
+  const mask: string[] = [];
+  for (let R = 0; R < navRows; R++) {
+    let line = '';
+    for (let C = 0; C < navCols; C++) {
+      let wet = 0;
+      for (let r = R * N; r < (R + 1) * N; r++) for (let c = C * N; c < (C + 1) * N; c++) wet += sea[r * cols + c];
+      line += wet >= N * N * 0.85 ? '1' : '0';
+    }
+    mask.push(line);
+  }
+  return { polys: out, nav: { cell: SEA_NAV_CELL, cols: navCols, rows: navRows, originX: b.minX, originY: b.minY, mask } };
 }
 
 const CELL = 250;
@@ -634,6 +650,7 @@ export function buildCity(sources: OsmElement[][], opts: ImportOptions): CityDat
     transitStops.push({ x: r1(x), y: r1(y), mode });
   }
 
+  const sea = seaPolygons(coast, bounds);
   const places = (opts.places ?? [])
     .map((p) => {
       const [x, y] = xy(p);
@@ -650,12 +667,13 @@ export function buildCity(sources: OsmElement[][], opts: ImportOptions): CityDat
     buildings,
     roads,
     rails,
-    water: [...seaPolygons(coast, bounds), ...water],
+    water: [...sea.polys, ...water],
     parks,
     grid: { cell: CELL, cols, rows, originX: bounds.minX, originY: bounds.minY, pop, dest },
     offMapStations,
     labels: labels.length ? labels : (opts.fallbackLabels ?? []),
     ...(places.length > 0 ? { places } : {}),
+    ...(sea.nav ? { sea: sea.nav } : {}),
     ...(opts.demandScale && opts.demandScale !== 1 ? { demandScale: opts.demandScale } : {}),
     ...(opts.transit && transit.length > 0 ? { transitName: opts.transit.name, transit } : {}),
     ...(transit.length > 0 && transitStops.length > 0 ? { transitStops } : {}),

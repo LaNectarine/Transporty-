@@ -93,7 +93,7 @@ export function newGameState(cityId: string, cityVersion = ''): GameState {
     speed: 1,
     lines: [],
     nextLineId: 1,
-    lineCounts: { bus: 0, tram: 0, metro: 0, rer: 0 },
+    lineCounts: { bus: 0, boat: 0, tram: 0, metro: 0, rer: 0 },
     unlocked: ['bus'],
     milestonesReached: [],
     free: { offered: false, on: false, months: 0, done: false },
@@ -108,6 +108,7 @@ export function newGameState(cityId: string, cityVersion = ''): GameState {
 
 function lineName(mode: Mode, n: number): string {
   if (mode === 'bus') return `Ligne ${n}`;
+  if (mode === 'boat') return `Navette N${n}`;
   if (mode === 'tram') return `Tram ${n <= 26 ? String.fromCharCode(64 + n) : n}`;
   return mode === 'metro' ? `Métro M${n}` : `RER R${n}`;
 }
@@ -392,7 +393,7 @@ export class Game {
       }
     }
     const f = s.free;
-    if (!f.offered && s.unlocked.includes(cityModes(this.city).at(-1)!) && this.stats.servedShare >= BALANCE.free.unlockShare) {
+    if (!f.offered && cityModes(this.city).every((m) => s.unlocked.includes(m)) && this.stats.servedShare >= BALANCE.free.unlockShare) {
       f.offered = true;
       this.emit({ type: 'free-offered' });
     }

@@ -1,7 +1,11 @@
 import type { CityData, Pt, RoadClass } from '../city/types';
 import { buildNavGraph, type EdgeFilter } from './graph';
 import { BALANCE } from './balance';
+import { createSeaNav } from './sea';
 import type { Mode, Stop } from './types';
+
+/** Distance maximale d'aimantation d'un embarcadère au rivage, en mètres. */
+export const PIER_DIST = 300;
 
 /** Distance maximale d'aimantation d'un arrêt à une rue ou une voie, en mètres. */
 export const SNAP_DIST = 150;
@@ -26,6 +30,7 @@ export function pathLength(path: Pt[]): number {
 export function createRouter(city: CityData): Router {
   const roads = buildNavGraph(city.roads);
   const rails = buildNavGraph(city.rails);
+  const sea = createSeaNav(city.sea);
   const network = (mode: Mode) =>
     mode === 'rer' ? { graph: rails, filter: undefined } : { graph: roads, filter: mode === 'tram' ? tramFilter : busFilter };
   const inBounds = (p: Pt) =>
@@ -33,6 +38,7 @@ export function createRouter(city: CityData): Router {
 
   const segment = (mode: Mode, a: Stop, b: Stop): Pt[] | null => {
     if (mode === 'metro') return [[a.x, a.y], [b.x, b.y]];
+    if (mode === 'boat') return sea?.path([a.x, a.y], [b.x, b.y]) ?? null;
     const { graph, filter } = network(mode);
     const na = graph.nearest([a.x, a.y], 1, filter);
     const nb = graph.nearest([b.x, b.y], 1, filter);
@@ -55,6 +61,10 @@ export function createRouter(city: CityData): Router {
           }
         }
         return best ?? { x: p[0], y: p[1] };
+      }
+      if (mode === 'boat') {
+        const pier = sea?.pier(p, PIER_DIST);
+        return pier ? { x: pier[0], y: pier[1] } : null;
       }
       const { graph, filter } = network(mode);
       const hit = graph.nearest(p, SNAP_DIST, filter);

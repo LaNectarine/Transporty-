@@ -9,19 +9,20 @@ import type { View } from './scene';
 
 import { densityFactor } from '../ui/lineGroups';
 
-const WIDTH: Record<Mode, number> = { bus: 8, tram: 11, metro: 13, rer: 16 };
+const WIDTH: Record<Mode, number> = { bus: 8, boat: 9, tram: 11, metro: 13, rer: 16 };
 /** Les modes lourds se dessinent par-dessus les bus ; la ligne choisie par-dessus tout. */
-const ORDER: Record<Mode, number> = { bus: 30, tram: 40, metro: 50, rer: 60 };
+const ORDER: Record<Mode, number> = { bus: 30, boat: 35, tram: 40, metro: 50, rer: 60 };
 const ORDER_SELECTED = 80;
 /** Opacité des autres lignes quand l'une d'elles est choisie. */
 const DIMMED = 0.28;
 const VEHICLE: Record<Mode, { len: number; w: number; h: number; kmh: number }> = {
   bus: { len: 13, w: 4.2, h: 4, kmh: 18 },
+  boat: { len: 22, w: 7, h: 4.4, kmh: 25 },
   tram: { len: 30, w: 4.4, h: 4.2, kmh: 22 },
   metro: { len: 40, w: 4.6, h: 4.2, kmh: 35 },
   rer: { len: 60, w: 5, h: 4.6, kmh: 60 },
 };
-export const MODE_COLOR: Record<Mode, string> = { bus: '#e8927c', tram: '#6fb5c9', metro: '#c59ad6', rer: '#7d9be0' };
+export const MODE_COLOR: Record<Mode, string> = { bus: '#e8927c', boat: '#4fa8a0', tram: '#6fb5c9', metro: '#c59ad6', rer: '#7d9be0' };
 /** Les véhicules roulent bien plus vite qu'en vrai, pour que la ville paraisse vivante. */
 const VISUAL_SPEED = 9;
 
@@ -166,7 +167,7 @@ export function createLinesView(view: View, game: Game): LinesView {
     const alpha = selected !== null && !isSelected ? DIMMED : 1;
     const order = isSelected ? ORDER_SELECTED : ORDER[line.mode];
     if (isSelected) add(group, lineGeometry(line.path, w * 1.7, false), overlayMaterial(0xffffff, 0.95), order);
-    add(group, lineGeometry(line.path, w, line.mode === 'metro'), overlayMaterial(line.color, alpha), order + 1);
+    add(group, lineGeometry(line.path, w, line.mode === 'metro' || line.mode === 'boat'), overlayMaterial(line.color, alpha), order + 1);
     add(group, discs(line.stops, w * 0.95, 1.4), overlayMaterial(line.color, alpha), order + 2);
     add(group, discs(line.stops, w * 0.55, 1.5), overlayMaterial(0xfffdf8, alpha), order + 3);
     const v = VEHICLE[line.mode];
@@ -220,7 +221,7 @@ export function createLinesView(view: View, game: Game): LinesView {
     const color = MODE_COLOR[draft.mode];
     const w = WIDTH[draft.mode] * scale;
     if (draft.path && draft.path.length > 1) {
-      add(draftGroup, lineGeometry(draft.path, w, draft.mode === 'metro'), overlayMaterial(color, 0.75), 90);
+      add(draftGroup, lineGeometry(draft.path, w, draft.mode === 'metro' || draft.mode === 'boat'), overlayMaterial(color, 0.75), 90);
     }
     add(draftGroup, discs(draft.stops, w * 0.95, 1.6), overlayMaterial(color), 91);
     add(draftGroup, discs(draft.stops, w * 0.55, 1.7), overlayMaterial(0xfffdf8), 92);

@@ -4,8 +4,8 @@ import type { Game } from '../sim/game';
 import { cityModes, type Mode } from '../sim/types';
 import { el, int } from './dom';
 
-const ICON: Record<Mode, string> = { bus: '🚌', tram: '🚊', metro: '🚇', rer: '🚆' };
-const LABEL: Record<Mode, string> = { bus: 'Bus', tram: 'Tram', metro: 'Métro', rer: 'RER' };
+const ICON: Record<Mode, string> = { bus: '🚌', boat: '⛴️', tram: '🚊', metro: '🚇', rer: '🚆' };
+const LABEL: Record<Mode, string> = { bus: 'Bus', boat: 'Navette', tram: 'Tram', metro: 'Métro', rer: 'RER' };
 const LAYERS: [Exclude<Overlay, 'none'>, string][] = [
   ['population', 'Habitants'],
   ['destinations', 'Destinations'],

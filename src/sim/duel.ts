@@ -66,7 +66,7 @@ export function measure(city: CityData, lines: Shape[]): NetworkMeasure {
   let railKm = 0;
   for (const l of lines) {
     for (const c of lineCells(city, l)) cells.add(c);
-    if (l.mode !== 'bus') railKm += l.lengthM / 1000;
+    if (l.mode !== 'bus' && l.mode !== 'boat') railKm += l.lengthM / 1000;
   }
   let pop = 0;
   let dest = 0;
