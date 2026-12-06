@@ -44,6 +44,14 @@ describe('duel avec le réseau réel', () => {
     expect(rivalMeasure(c)).toBe(rival);
   });
 
+  it('préfère les vrais arrêts quand la carte les connaît', () => {
+    const c = city();
+    c.transitStops = [{ x: 125, y: 125, mode: 'tram' }];
+    const rival = rivalMeasure(c)!;
+    expect(rival.served).toBeLessThan(0.2);
+    expect(rival.railKm).toBeGreaterThan(2.9);
+  });
+
   it('ne propose aucun duel sans réseau réel', () => {
     const c = city(false);
     expect(rivalMeasure(c)).toBeNull();
@@ -87,5 +95,31 @@ describe('duel avec le réseau réel', () => {
     const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) } as Storage;
     saveGame(storage, game.state);
     expect(loadGame(storage, c.id, c.version)?.duel).toEqual(game.state.duel);
+  });
+});
+
+describe('personnalisation des lignes', () => {
+  const stops = [{ x: 125, y: 125 }, { x: 1125, y: 125 }];
+  it('renomme une ligne, sans nom vide ni nom interminable', () => {
+    const game = new Game(city());
+    const id = game.createLine('bus', stops).lineId!;
+    expect(game.renameLine(id, '  La   Plage ').ok).toBe(true);
+    expect(game.state.lines[0].name).toBe('La Plage');
+    expect(game.renameLine(id, '   ').ok).toBe(false);
+    game.renameLine(id, 'x'.repeat(60));
+    expect(game.state.lines[0].name).toHaveLength(24);
+    expect(game.renameLine(99, 'Rien').ok).toBe(false);
+  });
+
+  it('recolore une ligne avec une couleur valide seulement', () => {
+    const game = new Game(city());
+    const id = game.createLine('bus', stops).lineId!;
+    const events: GameEvent[] = [];
+    game.on((e) => events.push(e));
+    expect(game.recolorLine(id, '#3F7FBF').ok).toBe(true);
+    expect(game.state.lines[0].color).toBe('#3f7fbf');
+    expect(events.some((e) => e.type === 'changed')).toBe(true);
+    expect(game.recolorLine(id, 'red').ok).toBe(false);
+    expect(game.state.lines[0].color).toBe('#3f7fbf');
   });
 });

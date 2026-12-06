@@ -51,7 +51,7 @@ export type ActionResult =
 /** Distance minimale entre deux arrêts consécutifs, en mètres. */
 const MIN_STOP_GAP = 30;
 
-const LINE_COLORS = [
+export const LINE_COLORS = [
   '#e8927c', '#6fb5c9', '#9bc27a', '#c59ad6', '#f0b85a',
   '#7d9be0', '#e58fb0', '#5fbfa3', '#d98a54', '#9a8fd9',
 ];
@@ -436,5 +436,24 @@ export class Game {
     this.state.lines.splice(this.state.lines.indexOf(line), 1);
     this.networkChanged();
     return { ok: true };
+  }
+
+  /** Nouveau nom d'une ligne : 24 caractères au plus, jamais vide. */
+  renameLine(lineId: number, name: string): ActionResult {
+    const line = this.state.lines.find((l) => l.id === lineId);
+    const clean = name.replace(/\s+/g, ' ').trim().slice(0, 24).trim();
+    if (!line || !clean) return { ok: false, reason: 'invalid' };
+    line.name = clean;
+    this.emit({ type: 'changed' });
+    return { ok: true, lineId };
+  }
+
+  /** Nouvelle couleur d'une ligne, au format #rrggbb. */
+  recolorLine(lineId: number, color: string): ActionResult {
+    const line = this.state.lines.find((l) => l.id === lineId);
+    if (!line || !/^#[0-9a-f]{6}$/i.test(color)) return { ok: false, reason: 'invalid' };
+    line.color = color.toLowerCase();
+    this.emit({ type: 'changed' });
+    return { ok: true, lineId };
   }
 }

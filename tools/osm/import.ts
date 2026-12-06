@@ -26,7 +26,8 @@ export interface ImportOptions {
   /** lieux connus que les habitants demandent à relier */
   places?: { name: string; lat: number; lon: number; kind: string }[];
   /** réseau réel à montrer en calque : son nom, et le motif qui reconnaît ses lignes de bus */
-  transit?: { name: string; network: RegExp };
+  /** `stops` : nœuds d'arrêt du réseau réel (membres de ses lignes), fournis à part des autres sources */
+  transit?: { name: string; network: RegExp; stops?: OsmElement[] };
 }
 
 const CELL = 250;
@@ -489,6 +490,18 @@ export function buildCity(sources: OsmElement[][], opts: ImportOptions): CityDat
     transit.unshift({ ref: '', mode: 'tram', colour: '#5b76c9', paths: tramTracks });
   }
 
+  // Arrêts réels : quai et point d'arrêt d'un même arrêt, ou les deux sens d'une rue, n'en font qu'un.
+  const transitStops: { x: number; y: number; mode: 'tram' | 'bus' }[] = [];
+  for (const e of opts.transit?.stops ?? []) {
+    if (e.type !== 'node' || e.lat === undefined || e.lon === undefined) continue;
+    const t = e.tags ?? {};
+    const mode = t.railway === 'tram_stop' || t.tram === 'yes' ? 'tram' : 'bus';
+    const [x, y] = xy({ lat: e.lat, lon: e.lon });
+    if (!inBounds([x, y])) continue;
+    if (transitStops.some((k) => k.mode === mode && Math.hypot(k.x - x, k.y - y) < 60)) continue;
+    transitStops.push({ x: r1(x), y: r1(y), mode });
+  }
+
   const places = (opts.places ?? [])
     .map((p) => {
       const [x, y] = xy(p);
@@ -512,5 +525,6 @@ export function buildCity(sources: OsmElement[][], opts: ImportOptions): CityDat
     labels: labels.length ? labels : (opts.fallbackLabels ?? []),
     ...(places.length > 0 ? { places } : {}),
     ...(opts.transit && transit.length > 0 ? { transitName: opts.transit.name, transit } : {}),
+    ...(transit.length > 0 && transitStops.length > 0 ? { transitStops } : {}),
   };
 }

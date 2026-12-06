@@ -74,7 +74,8 @@ button:disabled {
 }
 
 button.on,
-button.primary {
+button.primary,
+a.button.primary {
   background: var(--accent);
   color: #fff;
   box-shadow: 0 6px 16px rgba(232, 146, 124, 0.35);
@@ -961,4 +962,128 @@ button.primary:hover:not(:disabled) {
 
 .duel-row {
   width: 100%;
+}
+
+/* ---------- nom et couleur d'une ligne ---------- */
+.line-panel .head b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.line-panel .close {
+  margin-left: 0;
+}
+
+.line-panel .edit {
+  margin-left: auto;
+  padding: 2px 8px;
+  font-size: 15px;
+  background: none;
+  box-shadow: none;
+}
+
+.line-panel .edit.on {
+  color: var(--accent, #e8927c);
+}
+
+.customise {
+  display: grid;
+  gap: 8px;
+}
+
+.customise input {
+  font: inherit;
+  font-size: 14px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(120, 95, 80, 0.25);
+  background: rgba(255, 255, 255, 0.7);
+  color: inherit;
+  min-width: 0;
+}
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 6px;
+}
+
+.swatch {
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: 50%;
+  box-shadow: none;
+  border: 2px solid transparent;
+}
+
+.swatch.on {
+  border-color: #5a4a40;
+  outline: 2px solid #fffdf8;
+  outline-offset: -4px;
+}
+
+/* ---------- mode photo ---------- */
+.ui.photo > :not(.photo-bar):not(.photo-result) {
+  display: none !important;
+}
+
+.photo-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+}
+
+.photo-bar .moods {
+  display: flex;
+  gap: 4px;
+}
+
+.photo-bar button {
+  font-size: 13px;
+  padding: 8px 14px;
+}
+
+.photo-card {
+  width: min(720px, calc(100% - 48px));
+  box-sizing: border-box;
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  text-align: center;
+}
+
+.photo-card img {
+  width: 100%;
+  border-radius: 12px;
+  display: block;
+}
+
+.photo-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.photo-card a.button {
+  text-decoration: none;
+  padding: 10px 18px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.photo-card small {
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+.chip.named {
+  grid-column: span 2;
 }

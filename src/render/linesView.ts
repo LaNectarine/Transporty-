@@ -182,7 +182,7 @@ export function createLinesView(view: View, game: Game): LinesView {
   };
 
   const keyOf = (l: Line) =>
-    `${l.path.length}|${l.lengthM}|${l.vehicles}|${l.stops.length}|${selected === null ? '' : l.id === selected}|${scale}`;
+    `${l.color}|${l.path.length}|${l.lengthM}|${l.vehicles}|${l.stops.length}|${selected === null ? '' : l.id === selected}|${scale}`;
 
   const sync = () => {
     const alive = new Set<number>();

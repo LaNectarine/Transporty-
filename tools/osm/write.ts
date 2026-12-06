@@ -10,13 +10,16 @@ const out = process.argv[2] ?? 'public/cities/montpellier/city.json';
 
 let stamp = '';
 const sources: OsmElement[][] = [];
+// les fichiers « arrets-* » ne contiennent que les arrêts du réseau réel
+const stops: OsmElement[] = [];
 for (const file of readdirSync(DIR).sort()) {
   if (!/\.json(\.gz)?$/.test(file)) continue;
   const raw = readFileSync(`${DIR}/${file}`);
   const data = JSON.parse((file.endsWith('.gz') ? gunzipSync(raw) : raw).toString('utf-8'));
   const date = String(data.osm3s?.timestamp_osm_base ?? '').slice(0, 10);
   if (date > stamp) stamp = date;
-  sources.push(data.elements);
+  if (file.startsWith('arrets-')) stops.push(...data.elements);
+  else sources.push(data.elements);
   console.log(`${file} : ${data.elements.length} éléments`);
 }
 
@@ -43,7 +46,7 @@ const city = buildCity(sources, {
     { name: 'Parc Montcalm', lat: 43.599, lon: 3.856, kind: 'loisirs' },
     { name: 'Promenade du Peyrou', lat: 43.6113, lon: 3.8706, kind: 'loisirs' },
   ],
-  transit: { name: 'TaM', network: /\btam\b/i },
+  transit: { name: 'TaM', network: /\btam\b/i, stops },
   fallbackLabels: QUARTIERS.map((k) => ({ name: k.name, x: k.x, y: k.y })),
 });
 
@@ -57,5 +60,6 @@ console.log(
     `${city.labels.length} étiquettes → ${out} (${(json.length / 1e6).toFixed(1)} Mo)`,
 );
 console.log('lieux :', (city.places ?? []).map((p) => p.name).join(', ') || 'aucun');
+console.log('arrêts réels :', (city.transitStops ?? []).length);
 console.log('réseau réel :', (city.transit ?? []).map((l) => `${l.mode} ${l.ref || '(rails)'}`).join(', ') || 'aucun');
 console.log('gares hors carte :', city.offMapStations.map((s) => `${s.name} (${Math.round(s.x)}, ${Math.round(s.y)})`).join(' ; '));

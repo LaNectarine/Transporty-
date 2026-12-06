@@ -1,11 +1,14 @@
 import { BALANCE } from '../sim/balance';
 import { refund } from '../sim/economy';
-import type { Game } from '../sim/game';
+import { LINE_COLORS, type Game } from '../sim/game';
 import type { Mode } from '../sim/types';
 import { createConfirm } from './confirm';
 import { diagnose } from './diagnosis';
 import { el, euros, int, signedEuros } from './dom';
 import { MODE_LABEL, groupLines, shortName } from './lineGroups';
+
+/** Les couleurs du jeu, plus quelques teintes franches pour les lignes qu'on veut voir de loin. */
+const PALETTE = [...LINE_COLORS, '#d9534f', '#3f7fbf', '#3d9a6a', '#8a5fc2', '#e0a51b', '#5a6470'];
 
 export interface LinePanel {
   select(lineId: number | null): void;
@@ -35,9 +38,12 @@ export function createLinePanel(
   const confirmDelete = createConfirm();
   /** le diagnostic reste ouvert d'une ligne à l'autre une fois demandé */
   let showWhy = false;
+  /** le bloc « nom et couleur » est ouvert */
+  let editing = false;
 
   const select = (id: number | null) => {
     current = id;
+    editing = false;
     confirmDelete.reset();
     opts.onSelect(id);
     render();
@@ -77,7 +83,7 @@ export function createLinePanel(
         const st = game.stats.perLine.get(line.id);
         const saturated = st?.saturated;
         const loss = !!st && st.revenue < st.upkeep;
-        const chip = el('button', `chip${line.id === current ? ' on' : ''}${saturated ? ' full' : ''}${loss ? ' loss' : ''}`, '', {
+        const chip = el('button', `chip${line.id === current ? ' on' : ''}${saturated ? ' full' : ''}${loss ? ' loss' : ''}${shortName(line.name).length > 4 ? ' named' : ''}`, '', {
           'data-line': String(line.id),
           title: `${line.name}${saturated ? ' — saturée' : ''}${loss ? ' — à perte' : ''}`,
         });
@@ -107,8 +113,39 @@ export function createLinePanel(
     dot.style.background = line.color;
     const close = el('button', 'close', '×', { title: 'Fermer' });
     close.addEventListener('click', () => select(null));
-    head.append(dot, el('b', '', line.name), close);
+    const edit = el('button', `edit${editing ? ' on' : ''}`, '✎', {
+      'data-action': 'edit-line',
+      'aria-expanded': String(editing),
+      title: 'Changer le nom et la couleur',
+    });
+    edit.addEventListener('click', () => {
+      editing = !editing;
+      render();
+    });
+    head.append(dot, el('b', '', line.name), edit, close);
     panel.appendChild(head);
+    if (editing) {
+      const box = el('div', 'customise');
+      const input = el('input', '', '', { type: 'text', maxlength: '24', 'aria-label': 'Nom de la ligne', 'data-field': 'line-name' });
+      input.value = line.name;
+      const commit = () => {
+        if (input.value.trim() && input.value.trim() !== line.name) game.renameLine(line.id, input.value);
+      };
+      input.addEventListener('change', commit);
+      input.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter') input.blur();
+      });
+      const swatches = el('div', 'swatches');
+      for (const color of PALETTE) {
+        const sw = el('button', `swatch${color === line.color ? ' on' : ''}`, '', { 'data-color': color, title: 'Choisir cette couleur' });
+        sw.style.background = color;
+        sw.addEventListener('click', () => game.recolorLine(line.id, color));
+        swatches.appendChild(sw);
+      }
+      box.append(input, swatches);
+      panel.appendChild(box);
+    }
 
     const row = (label: string, value: string, cls = '') => {
       const r = el('div', `row ${cls}`);

@@ -48,7 +48,9 @@ export function createDuelPanel(parent: HTMLElement, hud: HTMLElement, game: Gam
       card.appendChild(row);
     }
     card.appendChild(
-      el('small', 'duel-note', `Les arrêts de la ${rival} ne figurent pas sur la carte : ils sont supposés à intervalle régulier le long des lignes. Seule la partie du réseau visible sur la carte compte.`),
+      el('small', 'duel-note', game.city.transitStops?.length
+        ? `Mesuré d'après les vrais arrêts de la ${rival} (OpenStreetMap). Seule la partie du réseau visible sur la carte compte.`
+        : `Les arrêts de la ${rival} ne figurent pas sur la carte : ils sont supposés à intervalle régulier le long des lignes. Seule la partie du réseau visible sur la carte compte.`),
     );
     const close = el('button', 'primary', 'Retour au chantier', { 'data-action': 'duel-close' });
     close.addEventListener('click', shut);

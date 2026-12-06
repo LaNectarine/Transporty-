@@ -11,6 +11,9 @@ describe('liste des lignes', () => {
     expect(shortName('Ligne 12')).toBe('12');
     expect(shortName('Métro M1')).toBe('M1');
     expect(shortName('Tram A')).toBe('A');
+    // un nom choisi par le joueur est gardé, raccourci s'il est long
+    expect(shortName('La Plage')).toBe('La Plage');
+    expect(shortName('Ligne des étudiants')).toBe('Ligne des é…');
   });
 
   it('range par mode dans l’ordre du jeu et omet les modes vides', () => {

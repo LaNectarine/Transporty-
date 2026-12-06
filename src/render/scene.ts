@@ -15,6 +15,8 @@ export interface View {
   setBuildingsFaded(faded: boolean): void;
   /** Ambiance lumineuse : voir `skyAt`. */
   setSky(sky: Sky): void;
+  /** Redessine la scène et renvoie le canevas, prêt à être copié dans une image. */
+  capture(): HTMLCanvasElement;
 }
 
 const SKY = {
@@ -135,6 +137,10 @@ export function createView(container: HTMLElement, city: CityData): View {
     rig,
     city,
     onFrame: (cb) => void callbacks.push(cb),
+    capture() {
+      renderer.render(scene, rig.camera);
+      return canvas;
+    },
     setSky({ night, dusk }) {
       const mix = (day: number, nightValue: number) => day + (nightValue - day) * night;
       hemi.intensity = mix(2.2, 0.8);

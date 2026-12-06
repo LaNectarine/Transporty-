@@ -95,7 +95,12 @@ export function rivalMeasure(city: CityData): NetworkMeasure | null {
   let result: NetworkMeasure | null = null;
   if (city.transit?.length) {
     const shapes: Shape[] = [];
-    for (const t of city.transit) {
+    const known = city.transitStops ?? [];
+    for (const mode of ['tram', 'bus'] as const) {
+      const stops = known.filter((k) => k.mode === mode);
+      if (stops.length > 0) shapes.push({ mode, stops, lengthM: 0 });
+    }
+    for (const t of known.length > 0 ? [] : city.transit) {
       const mode: Mode = t.mode;
       // plusieurs lignes partagent les mêmes rails : on ne compte les voies qu'une fois, plus bas
       for (const path of t.paths) {

@@ -55,4 +55,6 @@ export interface CityData {
   /** nom du réseau réel, par exemple « TaM » */
   transitName?: string;
   transit?: TransitLine[];
+  /** arrêts connus du réseau réel ; à défaut, on en suppose le long des lignes */
+  transitStops?: { x: number; y: number; mode: 'tram' | 'bus' }[];
 }

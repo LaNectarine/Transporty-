@@ -3,6 +3,7 @@ import { loadCity } from './city/load';
 import type { CityData } from './city/types';
 import { createLinesView } from './render/linesView';
 import { confetti } from './ui/confetti';
+import { createPhotoMode } from './ui/photoMode';
 import { createDuelPanel, roundValue } from './ui/duelPanel';
 import { showEnding } from './ui/ending';
 import { loadPrefs, savePrefs } from './ui/prefs';
@@ -15,7 +16,7 @@ import { createTransitView } from './render/transitView';
 import { createRequestsPanel, requestTitle } from './ui/requestsPanel';
 import { createView, type View } from './render/scene';
 import { BALANCE } from './sim/balance';
-import { Game, type GameState } from './sim/game';
+import { Game, dateLabel, type GameState } from './sim/game';
 import { clearGame, loadGame, safeStorage, saveGame } from './sim/save';
 import { createBuildTool } from './ui/buildTool';
 import { el, euros, int, percent } from './ui/dom';
@@ -115,6 +116,16 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
   };
   prefButton('cycle', '☾', 'Cycle jour/nuit');
   prefButton('sound', '♪', 'Sons');
+  const photo = createPhotoMode(ui, prefBox, view, {
+    caption: () => `${city.name} · ${dateLabel(game.state.month)} · Transporty`,
+    pause: () => {
+      // toutes les lignes à pleine couleur sur la photo
+      panel.select(null);
+      const before = game.state.speed;
+      game.setSpeed(0);
+      return () => game.setSpeed(before);
+    },
+  });
   ui.appendChild(prefBox);
   let known = game.state.lines.length;
 
@@ -198,7 +209,8 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
     hud.frame();
     // la journée avance avec le temps du jeu ; sans le cycle, il fait toujours jour
     dayClock += Math.min(dt, 0.25) * game.state.speed;
-    const sky = prefs.cycle ? skyAt(dayClock / DAY_SECONDS) : { night: 0, dusk: 0 };
+    const posed = photo.time();
+    const sky = posed !== null ? skyAt(posed) : prefs.cycle ? skyAt(dayClock / DAY_SECONDS) : { night: 0, dusk: 0 };
     if (Math.abs(sky.night - shownNight) > 0.002 || (sky.night === 0 && shownNight !== 0)) {
       shownNight = sky.night;
       view.setSky(sky);

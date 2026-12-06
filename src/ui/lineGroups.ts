@@ -2,10 +2,15 @@ import { MODES, type Line, type Mode } from '../sim/types';
 
 export const MODE_LABEL: Record<Mode, string> = { bus: 'Bus', tram: 'Tram', metro: 'Métro', rer: 'RER' };
 
-/** « Ligne 12 » → « 12 », « Métro M1 » → « M1 » : le mode est déjà donné par le groupe. */
+/**
+ * « Ligne 12 » → « 12 », « Métro M1 » → « M1 » : le mode est déjà donné par le groupe.
+ * Un nom choisi par le joueur est gardé, raccourci s'il est long.
+ */
 export function shortName(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  return parts[parts.length - 1] || name;
+  const clean = name.trim();
+  const parts = clean.split(/\s+/);
+  if (parts.length === 2 && /^(ligne|bus|tram|métro|rer)$/i.test(parts[0])) return parts[1];
+  return clean.length > 12 ? `${clean.slice(0, 11)}…` : clean;
 }
 
 /** Les lignes rangées par mode, dans l'ordre du jeu ; les modes sans ligne sont omis. */
