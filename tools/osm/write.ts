@@ -27,6 +27,7 @@ const city = buildCity(sources, {
   bbox: { south: 43.565, west: 3.8, north: 43.655, east: 3.95 },
   population: 300_000,
   version: `osm-${stamp}`,
+  transit: { name: 'TaM', network: /\btam\b/i },
   fallbackLabels: QUARTIERS.map((k) => ({ name: k.name, x: k.x, y: k.y })),
 });
 
@@ -39,4 +40,5 @@ console.log(
     `${city.rails.nodes.length} nœuds de rail, ${city.water.length} plans d'eau, ${city.parks.length} parcs, ` +
     `${city.labels.length} étiquettes → ${out} (${(json.length / 1e6).toFixed(1)} Mo)`,
 );
+console.log('réseau réel :', (city.transit ?? []).map((l) => `${l.mode} ${l.ref || '(rails)'}`).join(', ') || 'aucun');
 console.log('gares hors carte :', city.offMapStations.map((s) => `${s.name} (${Math.round(s.x)}, ${Math.round(s.y)})`).join(' ; '));

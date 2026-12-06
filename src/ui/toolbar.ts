@@ -15,7 +15,11 @@ const LAYERS: [Exclude<Overlay, 'none'>, string][] = [
 export function createToolbar(
   parent: HTMLElement,
   game: Game,
-  opts: { onMode(mode: Mode): void; activeMode(): Mode | null; onOverlay(o: Overlay): void; overlay(): Overlay },
+  opts: { onMode(mode: Mode): void; activeMode(): Mode | null; onOverlay(o: Overlay): void;
+    overlay(): Overlay;
+    /** calque du réseau réel, absent quand la ville n'en a pas */
+    transit?: { label: string; toggle(): void; on(): boolean };
+  },
 ): { refresh(): void } {
   const bar = el('div', 'toolbar panel');
   const modes = el('div', 'modes');
@@ -44,6 +48,16 @@ export function createToolbar(
     layers.appendChild(b);
     return b;
   });
+  let transitButton: HTMLButtonElement | null = null;
+  if (opts.transit) {
+    const t = opts.transit;
+    transitButton = el('button', '', t.label, { 'data-layer': 'transit' });
+    transitButton.addEventListener('click', () => {
+      t.toggle();
+      refresh();
+    });
+    layers.appendChild(transitButton);
+  }
   bar.appendChild(layers);
   parent.appendChild(bar);
 
@@ -58,6 +72,7 @@ export function createToolbar(
       gauge.style.width = unlocked ? '0' : `${Math.min(100, (game.stats.totalRiders / need) * 100)}%`;
     }
     layerButtons.forEach((b) => b.classList.toggle('on', b.dataset.overlay === opts.overlay()));
+    transitButton?.classList.toggle('on', opts.transit!.on());
   };
   game.on(refresh);
   refresh();

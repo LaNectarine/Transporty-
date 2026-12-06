@@ -59,9 +59,8 @@ const elements: OsmElement[] = [
   { type: 'node', id: 2, lat: at(250, 150).lat, lon: at(250, 150).lon, tags: { place: 'suburb', name: 'Les Tests' } },
 ];
 
-const city = buildCity([elements], {
-  id: 'testville', name: 'Testville', origin: ORIGIN, bbox: BBOX, population: 10_000, version: 'osm-test',
-});
+const OPTS = { id: 'testville', name: 'Testville', origin: ORIGIN, bbox: BBOX, population: 10_000, version: 'osm-test' };
+const city = buildCity([elements], OPTS);
 const sum = (a: number[]) => a.reduce((s, v) => s + v, 0);
 const hasNode = (x: number, y: number) => city.roads.nodes.some(([nx, ny]) => Math.hypot(nx - x, ny - y) < 1);
 
@@ -134,5 +133,46 @@ describe('import OpenStreetMap', () => {
 
   it('reprend les noms de quartier', () => {
     expect(city.labels).toEqual([{ name: 'Les Tests', x: expect.closeTo(150, 0), y: expect.closeTo(250, 0) }]);
+  });
+
+  describe('réseau réel', () => {
+    const transit = { name: 'TaM', network: /\btam\b/i };
+    const member = (ref: number, pts: [number, number][], role = '') => ({
+      type: 'way', role, ref, geometry: pts.map(([x, y]) => at(y, x)),
+    });
+    const route = (tags: Record<string, string>, members: ReturnType<typeof member>[]): OsmElement => ({
+      type: 'relation', id: nextId++, tags: { type: 'route', ...tags }, members,
+    });
+
+    it("n'ajoute rien quand on ne le demande pas", () => {
+      expect(city.transit).toBeUndefined();
+    });
+
+    it('à défaut de lignes, montre les rails du tram', () => {
+      const c = buildCity([elements], { ...OPTS, transit });
+      expect(c.transitName).toBe('TaM');
+      expect(c.transit).toHaveLength(1);
+      expect(c.transit![0]).toMatchObject({ ref: '', mode: 'tram' });
+      expect(c.transit![0].paths[0]).toEqual([[-400, 20], [400, 20]]);
+    });
+
+    it('regroupe aller et retour, garde la couleur, coupe aux bornes et écarte les autres réseaux', () => {
+      const c = buildCity([[
+        ...elements,
+        route({ route: 'tram', ref: '1', colour: '#005CA9', network: 'TaM' }, [
+          member(1, [[-400, 20], [0, 20]]), member(2, [[0, 20], [400, 20]]), member(3, [[0, 20], [0, 30]], 'platform'),
+        ]),
+        route({ route: 'tram', ref: '1', colour: '#005CA9', network: 'TaM' }, [member(2, [[400, 20], [0, 20]]), member(1, [[0, 20], [-400, 20]])]),
+        route({ route: 'bus', ref: '10', network: 'TaM' }, [member(4, [[0, 0], [500, 0], [5000, 0]])]),
+        route({ route: 'bus', ref: '6', operator: 'TaM' }, [member(5, [[0, 0], [0, 300]])]),
+        route({ route: 'bus', ref: '602', network: 'liO' }, [member(6, [[0, 0], [0, -300]])]),
+      ]], { ...OPTS, transit });
+      expect(c.transit!.map((l) => `${l.mode} ${l.ref}`)).toEqual(['tram 1', 'bus 6', 'bus 10']);
+      const tram = c.transit![0];
+      expect(tram.colour).toBe('#005ca9');
+      expect(tram.paths).toHaveLength(2);
+      const bus10 = c.transit![2];
+      expect(bus10.paths).toEqual([[[0, 0], [500, 0]]]);
+    });
   });
 });

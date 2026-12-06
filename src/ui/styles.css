@@ -239,6 +239,7 @@ button.primary:hover:not(:disabled) {
 }
 
 .layers button {
+  white-space: nowrap;
   font-size: 13px;
   padding: 7px 12px;
 }

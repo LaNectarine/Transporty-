@@ -26,6 +26,15 @@ export interface OffMapStation {
   dest: number;
 }
 
+/** Ligne du réseau réel de la ville, montrée pour comparaison (elle ne compte pas dans la partie). */
+export interface TransitLine {
+  /** numéro de la ligne ; vide quand seuls les rails sont connus */
+  ref: string;
+  mode: 'tram' | 'bus';
+  colour: string;
+  paths: Pt[][];
+}
+
 export interface CityData {
   id: string;
   name: string;
@@ -41,4 +50,7 @@ export interface CityData {
   grid: CityGrid;
   offMapStations: OffMapStation[];
   labels: { name: string; x: number; y: number }[];
+  /** nom du réseau réel, par exemple « TaM » */
+  transitName?: string;
+  transit?: TransitLine[];
 }

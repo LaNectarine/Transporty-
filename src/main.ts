@@ -3,6 +3,7 @@ import { loadCity } from './city/load';
 import type { CityData } from './city/types';
 import { createLinesView } from './render/linesView';
 import { createOverlays } from './render/overlays';
+import { createTransitView } from './render/transitView';
 import { createView, type View } from './render/scene';
 import { BALANCE } from './sim/balance';
 import { Game, type GameState } from './sim/game';
@@ -40,6 +41,7 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
 
   const lines = createLinesView(view, game);
   const overlays = createOverlays(view, city, game);
+  const transit = city.transit?.length ? createTransitView(view, city) : null;
   const hud = createHud(ui, game);
 
   const tool = createBuildTool(view, game, lines, {
@@ -67,6 +69,13 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
       toolbar.refresh();
     },
     overlay: () => overlays.current(),
+    transit: transit
+      ? {
+          label: `${city.transit!.some((l) => l.mode === 'bus') ? 'Réseau' : 'Tram'} ${city.transitName ?? 'réel'}`,
+          toggle: () => transit.set(!transit.visible()),
+          on: () => transit.visible(),
+        }
+      : undefined,
   });
 
   // clic sur une ligne de la carte quand aucun outil n'est en main

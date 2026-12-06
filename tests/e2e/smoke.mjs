@@ -31,7 +31,7 @@ try {
   // clic hors de la ville : rien ne doit être ajouté
   await page.mouse.move(720, 450);
   await page.mouse.wheel(0, 3000);
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(5000); // le recul de la caméra est lent en rendu logiciel
   await page.mouse.click(40, 150);
   await page.waitForTimeout(200);
   check((await page.evaluate(() => window.__debug.draftStops())) === 3, 'un clic hors de la ville ne pose pas d’arrêt');
@@ -51,6 +51,10 @@ try {
   await page.waitForTimeout(600);
   await page.screenshot({ path: 'shots/overlay.png' });
   await page.click('[data-overlay="population"]');
+
+  await page.click('[data-layer="transit"]');
+  check(await page.locator('[data-layer="transit"].on').isVisible(), 'le calque du réseau réel s’allume');
+  await page.click('[data-layer="transit"]');
 
   const before = await text('#hud-money');
   await page.click('[data-speed="3"]');

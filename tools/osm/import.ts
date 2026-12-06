@@ -1,4 +1,4 @@
-import type { CityData, Graph, OffMapStation, Pt, RoadClass } from '../../src/city/types';
+import type { CityData, Graph, OffMapStation, Pt, RoadClass, TransitLine } from '../../src/city/types';
 
 /** Élément d'une réponse Overpass (`out geom`). */
 export interface OsmElement {
@@ -9,7 +9,7 @@ export interface OsmElement {
   lon?: number;
   nodes?: number[];
   geometry?: ({ lat: number; lon: number } | null)[];
-  members?: { type: string; role: string; geometry?: ({ lat: number; lon: number } | null)[] }[];
+  members?: { type: string; role: string; ref?: number; geometry?: ({ lat: number; lon: number } | null)[] }[];
 }
 
 export interface ImportOptions {
@@ -23,6 +23,8 @@ export interface ImportOptions {
   version: string;
   /** étiquettes de secours quand les données ne contiennent aucun nom de quartier */
   fallbackLabels?: { name: string; x: number; y: number }[];
+  /** réseau réel à montrer en calque : son nom, et le motif qui reconnaît ses lignes de bus */
+  transit?: { name: string; network: RegExp };
 }
 
 const CELL = 250;
@@ -331,6 +333,22 @@ export function buildCity(sources: OsmElement[][], opts: ImportOptions): CityDat
   const communeParts: Pt[][] = [];
   const rawLabels: { name: string; x: number; y: number; rank: number }[] = [];
   const rawBuildings: { poly: Pt[]; tags: Record<string, string> }[] = [];
+  const tramTracks: Pt[][] = [];
+  const routes = new Map<string, { line: TransitLine; seen: Set<number> }>();
+  /** Coupe un tracé aux bornes de la carte et l'allège. */
+  const clipped = (pts: Pt[]): Pt[][] => {
+    const runs: Pt[][] = [];
+    let run: Pt[] = [];
+    for (const p of pts) {
+      if (inBounds(p)) run.push(p);
+      else {
+        if (run.length > 1) runs.push(run);
+        run = [];
+      }
+    }
+    if (run.length > 1) runs.push(run);
+    return runs.map((r) => [...keptIndices(r, 3)].sort((a, b) => a - b).map((i) => [r1(r[i][0]), r1(r[i][1])] as Pt));
+  };
 
   const pushPolygon = (into: Pt[][], pts: Pt[], minArea: number) => {
     const poly = simplePolygon(pts, 2);
@@ -350,6 +368,27 @@ export function buildCity(sources: OsmElement[][], opts: ImportOptions): CityDat
       continue;
     }
     if (e.type === 'relation') {
+      if (t.type === 'route' && (t.route === 'tram' || t.route === 'bus') && opts.transit && t.ref) {
+        const owner = `${t.network ?? ''} ${t.operator ?? ''}`;
+        if (t.route === 'bus' && owner.trim() && !opts.transit.network.test(owner)) continue;
+        const key = `${t.route}:${t.ref}`;
+        let entry = routes.get(key);
+        if (!entry) {
+          const colour = /^#[0-9a-f]{6}$/i.test(t.colour ?? '') ? t.colour.toLowerCase() : t.route === 'tram' ? '#5b76c9' : '#8d8a84';
+          entry = { line: { ref: t.ref, mode: t.route, colour, paths: [] }, seen: new Set() };
+          routes.set(key, entry);
+        }
+        // l'aller et le retour partagent presque toutes leurs rues : chaque tronçon n'est gardé qu'une fois
+        for (const m of e.members ?? []) {
+          if (m.type !== 'way' || m.role.startsWith('platform') || m.role.startsWith('stop')) continue;
+          if (m.ref !== undefined) {
+            if (entry.seen.has(m.ref)) continue;
+            entry.seen.add(m.ref);
+          }
+          entry.line.paths.push(...clipped(geom(m.geometry)));
+        }
+        continue;
+      }
       const outers = (e.members ?? []).filter((m) => m.role === 'outer').map((m) => geom(m.geometry));
       if (t.boundary === 'administrative') communeParts.push(...outers);
       else if (t.natural === 'water') for (const ring of joinRings(outers)) pushPolygon(water, ring, 150);
@@ -364,6 +403,8 @@ export function buildCity(sources: OsmElement[][], opts: ImportOptions): CityDat
       if (cls && e.nodes && e.nodes.length === pts.length && t.area !== 'yes') roadWays.push({ nodes: e.nodes, pts, cls });
     } else if (t.railway === 'rail') {
       if (!t.service && e.nodes && e.nodes.length === pts.length) railWays.push({ nodes: e.nodes, pts });
+    } else if (t.railway === 'tram') {
+      if (!t.service) tramTracks.push(...clipped(pts));
     } else if (t.natural === 'water') pushPolygon(water, pts, 150);
     else if (t.waterway === 'river' || t.waterway === 'canal') {
       const line = [...keptIndices(pts, 2)].sort((a, b) => a - b).map((i) => pts[i]);
@@ -438,6 +479,14 @@ export function buildCity(sources: OsmElement[][], opts: ImportOptions): CityDat
     labels.push({ name: l.name, x: l.x, y: l.y });
   }
 
+  // Réseau réel : les lignes connues, tram d'abord ; à défaut, les seuls rails du tram.
+  const byRef = (a: TransitLine, b: TransitLine) =>
+    (a.mode === b.mode ? 0 : a.mode === 'tram' ? -1 : 1) || a.ref.localeCompare(b.ref, 'fr', { numeric: true });
+  const transit = [...routes.values()].map((r) => r.line).filter((l) => l.paths.length > 0).sort(byRef);
+  if (opts.transit && !transit.some((l) => l.mode === 'tram') && tramTracks.length > 0) {
+    transit.unshift({ ref: '', mode: 'tram', colour: '#5b76c9', paths: tramTracks });
+  }
+
   return {
     id: opts.id,
     name: opts.name,
@@ -452,5 +501,6 @@ export function buildCity(sources: OsmElement[][], opts: ImportOptions): CityDat
     grid: { cell: CELL, cols, rows, originX: bounds.minX, originY: bounds.minY, pop, dest },
     offMapStations,
     labels: labels.length ? labels : (opts.fallbackLabels ?? []),
+    ...(opts.transit && transit.length > 0 ? { transitName: opts.transit.name, transit } : {}),
   };
 }
