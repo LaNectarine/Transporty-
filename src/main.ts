@@ -1,21 +1,131 @@
 import './ui/styles.css';
 import { loadCity } from './city/load';
-import { createView } from './render/scene';
+import type { CityData } from './city/types';
+import { createLinesView } from './render/linesView';
+import { createOverlays } from './render/overlays';
+import { createView, type View } from './render/scene';
+import { BALANCE } from './sim/balance';
+import { Game, type GameState } from './sim/game';
+import { clearGame, loadGame, saveGame } from './sim/save';
+import { createBuildTool } from './ui/buildTool';
+import { el, int, percent } from './ui/dom';
+import { showHome } from './ui/home';
+import { createHud } from './ui/hud';
+import { createLinePanel } from './ui/linePanel';
+import { createToasts } from './ui/toasts';
+import { createToolbar } from './ui/toolbar';
 
 declare global {
   interface Window {
     __ready?: boolean;
+    __game?: Game;
+    __debug?: { draftStops(): number };
   }
+}
+
+const MODE_NAME = { bus: 'bus', tram: 'tram', metro: 'métro', rer: 'RER' } as const;
+
+function startGame(app: HTMLElement, view: View, city: CityData, saved: GameState | null): void {
+  const game = new Game(city, saved ?? undefined);
+  window.__game = game;
+  view.rig.setIdle(false);
+
+  const ui = el('div', 'ui');
+  app.appendChild(ui);
+  const toasts = createToasts(ui);
+  const hint = el('div', 'hint panel hidden');
+  ui.appendChild(hint);
+
+  const lines = createLinesView(view, game);
+  const overlays = createOverlays(view, city, game);
+  const hud = createHud(ui, game);
+
+  const tool = createBuildTool(view, game, lines, {
+    hint(message, warn = false) {
+      hint.textContent = message ?? '';
+      hint.classList.toggle('hidden', !message);
+      hint.classList.toggle('warn', warn);
+    },
+    onLineCreated: (id) => panel.select(id),
+    onStateChange: () => toolbar?.refresh(),
+  });
+  window.__debug = { draftStops: () => tool.draftStops() };
+
+  const panel = createLinePanel(ui, game, {
+    onSelect: (id) => lines.setSelected(id),
+    onExtend: (id) => tool.startExtend(id),
+    warn: (message) => toasts.show(message, '', 4),
+  });
+
+  const toolbar = createToolbar(ui, game, {
+    onMode: (mode) => tool.start(mode),
+    activeMode: () => tool.active(),
+    onOverlay: (o) => {
+      overlays.set(o);
+      toolbar.refresh();
+    },
+    overlay: () => overlays.current(),
+  });
+
+  // clic sur une ligne de la carte quand aucun outil n'est en main
+  view.canvas.addEventListener('pointerup', (e) => {
+    if (e.button !== 0 || tool.active() || view.rig.dragged()) return;
+    panel.select(lines.pickLine(e.clientX, e.clientY));
+  });
+
+  ui.appendChild(
+    el('div', 'attribution', city.provisional ? 'Carte provisoire' : '© les contributeurs d’OpenStreetMap'),
+  );
+
+  let adviceMonth = -12;
+  game.on((e) => {
+    if (e.type === 'unlock') {
+      toasts.show(`Le ${MODE_NAME[e.mode]} est débloqué !`, `Votre réseau transporte plus de ${int(BALANCE.modes[e.mode].unlockRiders)} voyageurs par mois.`, 9);
+    } else if (e.type === 'milestone') {
+      toasts.show(`${percent(e.share)} des habitants desservis`, 'La ville vous remercie : la subvention augmente.');
+    } else if (e.type === 'advice' && game.state.month - adviceMonth >= 6) {
+      adviceMonth = game.state.month;
+      const line = game.state.lines.find((l) => l.id === e.lineId);
+      if (line) toasts.show('Le budget est dans le rouge', `${line.name} coûte plus qu'elle ne rapporte. Rien ne presse : ajustez-la quand vous voulez.`, 9);
+    }
+    if (e.type === 'month' || e.type === 'changed') saveGame(localStorage, game.state);
+  });
+
+  view.onFrame((dt) => {
+    game.update(dt);
+    hud.frame();
+  });
+
+  if (!saved) {
+    toasts.show(
+      `Bienvenue à ${city.name}`,
+      'Regardez où vivent les habitants avec le calque « Habitants », puis tracez votre première ligne de bus.',
+      14,
+    );
+  }
+  saveGame(localStorage, game.state);
 }
 
 async function start(): Promise<void> {
   const app = document.getElementById('app')!;
   const city = await loadCity('montpellier');
   const view = createView(app, city);
+  view.rig.setIdle(true);
+  const saved = loadGame(localStorage, city.id);
+  showHome(app, {
+    hasSave: !!saved,
+    onContinue: () => startGame(app, view, city, saved),
+    onNew: () => {
+      clearGame(localStorage, city.id);
+      startGame(app, view, city, null);
+    },
+  });
   let frames = 0;
   view.onFrame(() => {
     if (++frames === 2) window.__ready = true;
   });
 }
 
-void start();
+void start().catch((err) => {
+  document.getElementById('app')!.textContent = `Impossible de charger la ville : ${String(err)}`;
+});

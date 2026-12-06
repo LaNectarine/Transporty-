@@ -1,0 +1,66 @@
+import { monthlyBalance } from '../sim/economy';
+import { dateLabel, type Game, type Speed } from '../sim/game';
+import { el, euros, int, percent, signedEuros } from './dom';
+
+export function createHud(parent: HTMLElement, game: Game): { refresh(): void; frame(): void } {
+  const hud = el('div', 'hud panel');
+  const stat = (label: string, id: string) => {
+    const box = el('div', 'stat');
+    box.appendChild(el('span', 'label', label));
+    const value = el('b', '', '', { id });
+    box.appendChild(value);
+    hud.appendChild(box);
+    return { box, value };
+  };
+  const money = stat('Budget', 'hud-money');
+  const net = el('small', '', '', { id: 'hud-net' });
+  money.box.appendChild(net);
+  const riders = stat('Voyageurs / mois', 'hud-riders');
+  const served = stat('Habitants desservis', 'hud-served');
+
+  const date = el('div', 'stat date');
+  const dateText = el('b', '', '', { id: 'hud-date' });
+  const bar = el('div', 'month-bar');
+  const fill = el('i');
+  bar.appendChild(fill);
+  date.append(dateText, bar);
+  hud.appendChild(date);
+
+  const speeds = el('div', 'speeds');
+  const buttons: [Speed, string, string][] = [[0, '❙❙', 'Pause (Espace)'], [1, '▶', 'Vitesse normale'], [3, '▶▶', 'Vitesse rapide']];
+  for (const [speed, label, title] of buttons) {
+    const b = el('button', '', label, { 'data-speed': String(speed), title });
+    b.addEventListener('click', () => game.setSpeed(speed));
+    speeds.appendChild(b);
+  }
+  hud.appendChild(speeds);
+  parent.appendChild(hud);
+
+  let lastSpeed: Speed = 1;
+  window.addEventListener('keydown', (e) => {
+    if (e.code !== 'Space' || (e.target as HTMLElement)?.tagName === 'BUTTON') return;
+    e.preventDefault();
+    if (game.state.speed === 0) game.setSpeed(lastSpeed);
+    else {
+      lastSpeed = game.state.speed;
+      game.setSpeed(0);
+    }
+  });
+
+  const refresh = () => {
+    const s = game.state;
+    money.value.textContent = euros(s.money);
+    money.value.classList.toggle('low', s.money < 0);
+    const balance = monthlyBalance(game.stats);
+    net.textContent = `${signedEuros(balance.net)} / mois`;
+    net.classList.toggle('low', balance.net < 0);
+    riders.value.textContent = int(game.stats.totalRiders);
+    served.value.textContent = percent(game.stats.servedShare);
+    dateText.textContent = dateLabel(s.month);
+    speeds.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.speed === String(s.speed)));
+  };
+  game.on(refresh);
+  refresh();
+
+  return { refresh, frame: () => void (fill.style.width = `${game.state.monthProgress * 100}%`) };
+}

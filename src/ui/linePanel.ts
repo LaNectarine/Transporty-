@@ -1,0 +1,105 @@
+import { BALANCE } from '../sim/balance';
+import { refund } from '../sim/economy';
+import type { Game } from '../sim/game';
+import { el, euros, int, signedEuros } from './dom';
+
+export interface LinePanel {
+  select(lineId: number | null): void;
+  selected(): number | null;
+}
+
+export function createLinePanel(
+  parent: HTMLElement,
+  game: Game,
+  opts: { onSelect(lineId: number | null): void; onExtend(lineId: number): void; warn(message: string): void },
+): LinePanel {
+  const list = el('div', 'line-list');
+  const panel = el('div', 'line-panel panel hidden');
+  parent.append(list, panel);
+  let current: number | null = null;
+  let confirmDelete = false;
+
+  const select = (id: number | null) => {
+    current = id;
+    confirmDelete = false;
+    opts.onSelect(id);
+    render();
+  };
+
+  const render = () => {
+    list.replaceChildren();
+    for (const line of game.state.lines) {
+      const chip = el('button', `chip${line.id === current ? ' on' : ''}`, '', { 'data-line': String(line.id) });
+      const dot = el('i');
+      dot.style.background = line.color;
+      chip.append(dot, el('span', '', line.name));
+      if (game.stats.perLine.get(line.id)?.saturated) chip.appendChild(el('em', '', '●'));
+      chip.addEventListener('click', () => select(line.id === current ? null : line.id));
+      list.appendChild(chip);
+    }
+
+    const line = game.state.lines.find((l) => l.id === current);
+    const stats = line && game.stats.perLine.get(line.id);
+    panel.classList.toggle('hidden', !line || !stats);
+    if (!line || !stats) {
+      if (current !== null) {
+        current = null;
+        opts.onSelect(null);
+      }
+      return;
+    }
+    panel.replaceChildren();
+    const head = el('div', 'head');
+    const dot = el('i');
+    dot.style.background = line.color;
+    const close = el('button', 'close', '×', { title: 'Fermer' });
+    close.addEventListener('click', () => select(null));
+    head.append(dot, el('b', '', line.name), close);
+    panel.appendChild(head);
+
+    const row = (label: string, value: string, cls = '') => {
+      const r = el('div', `row ${cls}`);
+      r.append(el('span', '', label), el('b', '', value));
+      panel.appendChild(r);
+    };
+    row('Voyageurs / mois', int(stats.riders));
+    row('Solde de la ligne', `${signedEuros(stats.revenue - stats.upkeep)} / mois`, stats.revenue < stats.upkeep ? 'low' : '');
+    row('Longueur', `${(line.lengthM / 1000).toFixed(1).replace('.', ',')} km · ${line.stops.length} arrêts`);
+    if (stats.saturated) panel.appendChild(el('p', 'note', 'Ligne saturée — ajoutez des véhicules.'));
+
+    const price = BALANCE.modes[line.mode].costVehicle;
+    const vehicles = el('div', 'vehicles');
+    const minus = el('button', '', '−', { title: `Retirer un véhicule (+${euros(price * BALANCE.refundShare)})` });
+    const plus = el('button', '', '+', { title: `Ajouter un véhicule (${euros(price)})`, 'data-action': 'add-vehicle' });
+    minus.disabled = line.vehicles <= 1;
+    minus.addEventListener('click', () => game.setVehicles(line.id, line.vehicles - 1));
+    plus.addEventListener('click', () => {
+      const res = game.setVehicles(line.id, line.vehicles + 1);
+      if (!res.ok) opts.warn('Budget insuffisant pour un véhicule de plus.');
+    });
+    const count = el('span', '', `${line.vehicles} véhicule${line.vehicles > 1 ? 's' : ''}`);
+    count.appendChild(el('small', '', `${euros(price)} l'unité`));
+    vehicles.append(minus, count, plus);
+    panel.appendChild(vehicles);
+
+    const actions = el('div', 'actions');
+    const extend = el('button', '', 'Prolonger');
+    extend.addEventListener('click', () => opts.onExtend(line.id));
+    const del = el('button', 'soft-danger', confirmDelete ? `Confirmer (+${euros(refund(line))})` : 'Supprimer');
+    del.addEventListener('click', () => {
+      if (!confirmDelete) {
+        confirmDelete = true;
+        return render();
+      }
+      game.deleteLine(line.id);
+    });
+    actions.append(extend, del);
+    panel.appendChild(actions);
+  };
+
+  game.on((e) => {
+    if (e.type === 'changed' || e.type === 'month') render();
+  });
+  render();
+  return { select, selected: () => current };
+}
