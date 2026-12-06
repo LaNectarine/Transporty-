@@ -73,6 +73,20 @@ try {
   check((await page.locator('[data-action="continue"]').count()) === 0, 'une sauvegarde abîmée est ignorée');
   check(await page.locator('[data-action="new"]').isVisible(), "l'accueil reste utilisable");
 
+  // deuxième ville : on la choisit à l'accueil, la carte change, et le jeu s'y adapte
+  await page.click('[data-city="noumea"]');
+  await page.waitForFunction(() => document.querySelector('[data-action="new"]')?.textContent === 'Nouvelle partie', null, { timeout: 60000 });
+  check(await page.locator('[data-city="noumea"].active').isVisible(), 'Nouméa se choisit à l’accueil');
+  await page.click('[data-action="new"]');
+  await page.waitForFunction(() => window.__game?.city.id === 'noumea');
+  check(true, 'la partie commence à Nouméa');
+  check((await page.$$eval('.modes [data-mode]', (b) => b.map((x) => x.dataset.mode).join())) === 'bus,tram,metro', 'pas de RER sans voie ferrée');
+  check(/Tanéo · 0\/3/.test(await text('#hud-duel')), 'le duel contre Tanéo compte trois manches');
+  await page.reload();
+  await ready();
+  check(await page.locator('[data-city="noumea"].active').isVisible(), 'la dernière ville jouée est proposée au retour');
+  check(await page.locator('[data-action="continue"]').isVisible(), 'la partie de Nouméa est gardée à part');
+
   check(errors.length === 0, `aucune erreur console (${errors.join(' | ')})`);
   console.log('SMOKE OK');
 } finally {

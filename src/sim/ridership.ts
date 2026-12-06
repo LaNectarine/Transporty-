@@ -23,7 +23,7 @@ export function computeStats(
   event: { x: number; y: number } | null = null,
 ): NetworkStats {
   const perRider = free ? BALANCE.free.compensation : BALANCE.fare;
-  const boost = free ? BALANCE.free.demandBoost : 1;
+  const boost = (free ? BALANCE.free.demandBoost : 1) * (city.demandScale ?? 1);
   const g = city.grid;
   const cells = lines.map((l) => lineCells(city, l));
   // là où plusieurs lignes passent, les habitants se répartissent selon l'attrait de chaque mode

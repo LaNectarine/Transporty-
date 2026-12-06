@@ -1,12 +1,79 @@
-// Transforme les fichiers Overpass de data/osm/ en ville pour le jeu.
-// Usage : npm run import:city [-- fichier-de-sortie.json]
+// Transforme les fichiers Overpass de data/osm/<ville>/ en ville pour le jeu.
+// Usage : npm run import:city [-- ville [fichier-de-sortie.json]]
 import { gunzipSync } from 'node:zlib';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { QUARTIERS } from '../placeholder/montpellier';
-import { buildCity, type OsmElement } from './import';
+import { buildCity, type ImportOptions, type OsmElement } from './import';
 
-const DIR = 'data/osm';
-const out = process.argv[2] ?? 'public/cities/montpellier/city.json';
+type Config = Omit<ImportOptions, 'version' | 'transit'> & { transit: Omit<NonNullable<ImportOptions['transit']>, 'stops'> };
+
+const CITIES: Record<string, Config> = {
+  montpellier: {
+    id: 'montpellier',
+    name: 'Montpellier',
+    origin: { lat: 43.6086, lon: 3.8797 }, // place de la Comédie
+    bbox: { south: 43.565, west: 3.8, north: 43.655, east: 3.95 },
+    population: 300_000,
+    // positions relevées à la main, à une centaine de mètres près
+    places: [
+      { name: 'Gare Saint-Roch', lat: 43.6047, lon: 3.8807, kind: 'gare' },
+      { name: 'Gare Sud de France', lat: 43.5946, lon: 3.9237, kind: 'gare' },
+      { name: 'Place de la Comédie', lat: 43.6086, lon: 3.8797, kind: 'centre' },
+      { name: 'CHU Lapeyronie', lat: 43.6306, lon: 3.8517, kind: 'hopital' },
+      { name: 'Faculté des Sciences', lat: 43.6319, lon: 3.8644, kind: 'campus' },
+      { name: 'Université Paul-Valéry', lat: 43.6325, lon: 3.87, kind: 'campus' },
+      { name: 'Stade de la Mosson', lat: 43.6222, lon: 3.812, kind: 'stade' },
+      { name: 'Odysseum', lat: 43.604, lon: 3.9196, kind: 'commerce' },
+      { name: 'Zoo de Lunaret', lat: 43.64, lon: 3.874, kind: 'loisirs' },
+      { name: 'Le Corum', lat: 43.614, lon: 3.8822, kind: 'culture' },
+      { name: 'Hôtel de Ville', lat: 43.599, lon: 3.897, kind: 'mairie' },
+      { name: 'Parc Montcalm', lat: 43.599, lon: 3.856, kind: 'loisirs' },
+      { name: 'Promenade du Peyrou', lat: 43.6113, lon: 3.8706, kind: 'loisirs' },
+    ],
+    transit: { name: 'TaM', network: /\btam\b/i },
+    offMap: {
+      west: { name: 'vers Sète', pop: 40_000, dest: 0.06 },
+      east: { name: 'vers Nîmes', pop: 60_000, dest: 0.1 },
+    },
+    fallbackLabels: QUARTIERS.map((k) => ({ name: k.name, x: k.x, y: k.y })),
+  },
+  noumea: {
+    id: 'noumea',
+    name: 'Nouméa',
+    origin: { lat: -22.2745, lon: 166.4405 }, // place des Cocotiers
+    bbox: { south: -22.32, west: 166.39, north: -22.2, east: 166.51 },
+    population: 94_000,
+    commune: 'Nouméa',
+    // trois fois moins d'habitants que Montpellier sur la même étendue
+    demandScale: 2.5,
+    places: [
+      { name: 'Place des Cocotiers', lat: -22.2745, lon: 166.4405, kind: 'centre' },
+      { name: 'Mairie de Nouméa', lat: -22.2713, lon: 166.4394, kind: 'mairie' },
+      { name: 'Marché de Port-Moselle', lat: -22.2755, lon: 166.4414, kind: 'commerce' },
+      { name: 'Gare maritime', lat: -22.2681, lon: 166.4365, kind: 'gare' },
+      { name: 'Aérodrome de Magenta', lat: -22.2577, lon: 166.4723, kind: 'gare' },
+      { name: 'Université de Nouville', lat: -22.2628, lon: 166.4043, kind: 'campus' },
+      { name: 'Médipôle de Koutio', lat: -22.2093, lon: 166.4528, kind: 'hopital' },
+      { name: 'Stade Numa-Daly', lat: -22.2656, lon: 166.4678, kind: 'stade' },
+      { name: 'Centre culturel Tjibaou', lat: -22.2563, lon: 166.4818, kind: 'culture' },
+      { name: 'Parc zoologique et forestier', lat: -22.2581, lon: 166.457, kind: 'loisirs' },
+      { name: 'Plage de l’Anse Vata', lat: -22.304, lon: 166.4423, kind: 'loisirs' },
+      { name: 'Baie des Citrons', lat: -22.298, lon: 166.4375, kind: 'loisirs' },
+      { name: 'Ducos Centre', lat: -22.2367, lon: 166.4483, kind: 'commerce' },
+    ],
+    // les lignes de bus portent leur numéro au début de leur nom (« L3 - Tanéo »)
+    transit: { name: 'Tanéo', network: /tan[ée]o/i, ref: (t) => /^([A-Z]\d+)\b/.exec(t.name ?? '')?.[1] },
+  },
+};
+
+const id = process.argv[2] ?? 'montpellier';
+const config = CITIES[id];
+if (!config) {
+  console.error(`Ville inconnue : ${id}. Villes connues : ${Object.keys(CITIES).join(', ')}`);
+  process.exit(1);
+}
+const DIR = `data/osm/${id}`;
+const out = process.argv[3] ?? `public/cities/${id}/city.json`;
 
 let stamp = '';
 const sources: OsmElement[][] = [];
@@ -24,30 +91,9 @@ for (const file of readdirSync(DIR).sort()) {
 }
 
 const city = buildCity(sources, {
-  id: 'montpellier',
-  name: 'Montpellier',
-  origin: { lat: 43.6086, lon: 3.8797 }, // place de la Comédie
-  bbox: { south: 43.565, west: 3.8, north: 43.655, east: 3.95 },
-  population: 300_000,
+  ...config,
   version: `osm-${stamp}`,
-  // positions relevées à la main, à une centaine de mètres près
-  places: [
-    { name: 'Gare Saint-Roch', lat: 43.6047, lon: 3.8807, kind: 'gare' },
-    { name: 'Gare Sud de France', lat: 43.5946, lon: 3.9237, kind: 'gare' },
-    { name: 'Place de la Comédie', lat: 43.6086, lon: 3.8797, kind: 'centre' },
-    { name: 'CHU Lapeyronie', lat: 43.6306, lon: 3.8517, kind: 'hopital' },
-    { name: 'Faculté des Sciences', lat: 43.6319, lon: 3.8644, kind: 'campus' },
-    { name: 'Université Paul-Valéry', lat: 43.6325, lon: 3.87, kind: 'campus' },
-    { name: 'Stade de la Mosson', lat: 43.6222, lon: 3.812, kind: 'stade' },
-    { name: 'Odysseum', lat: 43.604, lon: 3.9196, kind: 'commerce' },
-    { name: 'Zoo de Lunaret', lat: 43.64, lon: 3.874, kind: 'loisirs' },
-    { name: 'Le Corum', lat: 43.614, lon: 3.8822, kind: 'culture' },
-    { name: 'Hôtel de Ville', lat: 43.599, lon: 3.897, kind: 'mairie' },
-    { name: 'Parc Montcalm', lat: 43.599, lon: 3.856, kind: 'loisirs' },
-    { name: 'Promenade du Peyrou', lat: 43.6113, lon: 3.8706, kind: 'loisirs' },
-  ],
-  transit: { name: 'TaM', network: /\btam\b/i, stops },
-  fallbackLabels: QUARTIERS.map((k) => ({ name: k.name, x: k.x, y: k.y })),
+  transit: { ...config.transit, ...(stops.length > 0 ? { stops } : {}) },
 });
 
 if (city.buildings.length === 0) console.warn('Attention : aucun bâtiment dans les données, la ville sera vide.');

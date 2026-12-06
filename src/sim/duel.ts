@@ -147,9 +147,10 @@ export function duel(city: CityData, lines: Line[]): Round[] {
   const rival = rivalMeasure(city);
   if (!rival) return [];
   const you = measure(city, lines);
-  return ROUNDS.map((r) => {
+  // une manche où le réseau réel n'a rien (pas de rails, par exemple) ne se joue pas
+  return ROUNDS.filter((r) => rival[r.id] > 0).map((r) => {
     const max = r.id === 'districts' ? city.labels.length : r.id === 'railKm' ? Math.max(you.railKm, rival.railKm) * 1.1 : 1;
-    return { ...r, you: you[r.id], rival: rival[r.id], max, won: rival[r.id] > 0 && you[r.id] > rival[r.id] };
+    return { ...r, you: you[r.id], rival: rival[r.id], max, won: you[r.id] > rival[r.id] };
   });
 }
 

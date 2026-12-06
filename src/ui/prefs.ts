@@ -6,6 +6,8 @@ export interface Prefs {
   sound: boolean;
   /** paroles d'habitants sur la carte */
   voices: boolean;
+  /** dernière ville jouée */
+  city?: string;
 }
 
 const KEY = 'transporty.prefs';
@@ -18,6 +20,7 @@ export function loadPrefs(storage: Storage): Prefs {
       cycle: typeof raw.cycle === 'boolean' ? raw.cycle : DEFAULTS.cycle,
       sound: typeof raw.sound === 'boolean' ? raw.sound : DEFAULTS.sound,
       voices: typeof raw.voices === 'boolean' ? raw.voices : DEFAULTS.voices,
+      ...(typeof raw.city === 'string' ? { city: raw.city } : {}),
     };
   } catch {
     return { ...DEFAULTS };

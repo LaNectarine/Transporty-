@@ -2,7 +2,7 @@ import type { CityData } from '../city/types';
 import { BALANCE } from './balance';
 import { monthlyBalance } from './economy';
 import type { NetworkStats } from './ridership';
-import { MODES, type Line } from './types';
+import { cityModes, type Line } from './types';
 
 /** Ce que le carnet regarde pour décider d'un succès. */
 export interface Progress {
@@ -13,6 +13,8 @@ export interface Progress {
   money: number;
   requestsDone: number;
   duelBadges: number;
+  /** nombre de manches que le duel compte dans cette ville */
+  duelRounds: number;
   free: { on: boolean; done: boolean };
   tally: Tally;
 }
@@ -34,6 +36,8 @@ export interface Achievement {
   text: string;
   group: 'Réseau' | 'Modes' | 'Habitants' | 'Gestion' | 'Pour le plaisir';
   done(p: Progress): boolean;
+  /** absent : le succès existe dans toutes les villes */
+  when?(city: CityData): boolean;
 }
 
 const km = (p: Progress) => p.lines.reduce((s, l) => s + l.lengthM, 0) / 1000;
@@ -74,8 +78,8 @@ export const ACHIEVEMENTS: Achievement[] = [
 
   { id: 'first-tram', icon: '🚊', group: 'Modes', title: 'Sur les rails', text: 'Ouvrir une ligne de tram.', done: (p) => p.lines.some((l) => l.mode === 'tram') },
   { id: 'first-metro', icon: '🚇', group: 'Modes', title: 'Sous la ville', text: 'Ouvrir une ligne de métro.', done: (p) => p.lines.some((l) => l.mode === 'metro') },
-  { id: 'first-rer', icon: '🚆', group: 'Modes', title: 'Au-delà de la carte', text: 'Ouvrir une ligne de RER.', done: (p) => p.lines.some((l) => l.mode === 'rer') },
-  { id: 'all-modes', icon: '🎴', group: 'Modes', title: 'Les quatre familles', text: 'Une ligne de chaque mode en même temps.', done: (p) => MODES.every((m) => p.lines.some((l) => l.mode === m)) },
+  { id: 'first-rer', icon: '🚆', group: 'Modes', title: 'Au-delà de la carte', text: 'Ouvrir une ligne de RER.', done: (p) => p.lines.some((l) => l.mode === 'rer'), when: (c) => cityModes(c).includes('rer') },
+  { id: 'all-modes', icon: '🎴', group: 'Modes', title: 'Toutes les familles', text: 'Une ligne de chaque mode en même temps.', done: (p) => cityModes(p.city).every((m) => p.lines.some((l) => l.mode === m)) },
   {
     id: 'full-line', icon: '🧃', group: 'Modes', title: 'À plein régime', text: 'Une ligne équipée du maximum de véhicules.',
     done: (p) => p.lines.some((l) => l.vehicles >= BALANCE.modes[l.mode].maxVehicles),
@@ -91,8 +95,8 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'request15', icon: '🎖️', group: 'Habitants', title: 'Maire bis', text: 'Exaucer 15 demandes des habitants.', done: (p) => p.requestsDone >= 15 },
   { id: 'event1', icon: '🎪', group: 'Habitants', title: 'Jour de fête', text: 'Desservir un événement en ville.', done: (p) => p.tally.eventsServed >= 1 },
   { id: 'event5', icon: '📅', group: 'Habitants', title: 'Agenda complet', text: 'Desservir 5 événements en ville.', done: (p) => p.tally.eventsServed >= 5 },
-  { id: 'growth5k', icon: '🌱', group: 'Habitants', title: 'Ville attirante', text: '5 000 nouveaux habitants grâce au réseau.', done: (p) => pop(p) - p.basePop >= 5_000 },
-  { id: 'growth20k', icon: '🌳', group: 'Habitants', title: 'Ville en plein essor', text: '20 000 nouveaux habitants grâce au réseau.', done: (p) => pop(p) - p.basePop >= 20_000 },
+  { id: 'growth5k', icon: '🌱', group: 'Habitants', title: 'Ville attirante', text: '1 % d’habitants en plus grâce au réseau.', done: (p) => pop(p) - p.basePop >= p.basePop * 0.01 },
+  { id: 'growth20k', icon: '🌳', group: 'Habitants', title: 'Ville en plein essor', text: '5 % d’habitants en plus grâce au réseau.', done: (p) => pop(p) - p.basePop >= p.basePop * 0.05 },
 
   { id: 'million', icon: '💰', group: 'Gestion', title: 'Premier million', text: 'Avoir un million d’euros en caisse.', done: (p) => p.money >= 1_000_000 },
   { id: 'profit', icon: '📈', group: 'Gestion', title: 'Bonne gestion', text: 'Gagner 100 000 € par mois.', done: (p) => monthlyBalance(p.stats).net >= 100_000 },
@@ -100,8 +104,8 @@ export const ACHIEVEMENTS: Achievement[] = [
     id: 'no-loss', icon: '⚖️', group: 'Gestion', title: 'Aucune ligne à perte', text: 'Dix lignes ou plus, toutes bénéficiaires.',
     done: (p) => p.lines.length >= 10 && [...p.stats.perLine.values()].every((s) => s.revenue >= s.upkeep),
   },
-  { id: 'duel1', icon: '🏅', group: 'Gestion', title: 'Premier badge', text: 'Gagner une manche du duel contre le réseau réel.', done: (p) => p.duelBadges >= 1 },
-  { id: 'duel4', icon: '🏆', group: 'Gestion', title: 'Mieux que le vrai', text: 'Gagner les quatre manches du duel.', done: (p) => p.duelBadges >= 4 },
+  { id: 'duel1', icon: '🏅', group: 'Gestion', title: 'Premier badge', text: 'Gagner une manche du duel contre le réseau réel.', done: (p) => p.duelBadges >= 1, when: (c) => !!c.transit?.length },
+  { id: 'duel4', icon: '🏆', group: 'Gestion', title: 'Mieux que le vrai', text: 'Gagner toutes les manches du duel.', done: (p) => p.duelRounds > 0 && p.duelBadges >= p.duelRounds, when: (c) => !!c.transit?.length },
   { id: 'free-on', icon: '🎈', group: 'Gestion', title: 'Le grand saut', text: 'Passer aux transports gratuits.', done: (p) => p.free.on || p.free.done },
   { id: 'free-done', icon: '🌟', group: 'Gestion', title: 'Pari tenu', text: 'Un an de gratuité sans déficit.', done: (p) => p.free.done },
 
@@ -111,7 +115,12 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'photo', icon: '📷', group: 'Pour le plaisir', title: 'Carte postale', text: 'Prendre une photo de la ville.', done: (p) => p.tally.photos >= 1 },
 ];
 
+/** Les succès qui existent dans cette ville. */
+export function achievementsFor(city: CityData): Achievement[] {
+  return ACHIEVEMENTS.filter((a) => !a.when || a.when(city));
+}
+
 /** Les succès de la liste qui viennent d'être remplis et ne figurent pas encore dans `earned`. */
 export function newlyEarned(p: Progress, earned: readonly string[]): Achievement[] {
-  return ACHIEVEMENTS.filter((a) => !earned.includes(a.id) && a.done(p));
+  return achievementsFor(p.city).filter((a) => !earned.includes(a.id) && a.done(p));
 }

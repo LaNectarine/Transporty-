@@ -223,11 +223,11 @@ describe('partie', () => {
 });
 
 describe('gratuité', () => {
-  /** Une partie avancée : une ligne rentable, le RER débloqué. */
+  /** Une partie avancée : une ligne rentable, le dernier mode de la ville débloqué (pas de rails ici, donc le métro). */
   const advanced = () => {
     const game = new Game(avenue());
     game.createLine('bus', [stop(0), stop(4)]);
-    game.state.unlocked.push('rer');
+    game.state.unlocked.push('tram', 'metro');
     return game;
   };
 
@@ -240,7 +240,7 @@ describe('gratuité', () => {
     expect(game.state.free.on).toBe(false);
   });
 
-  it('est proposée une seule fois, quand le RER est débloqué et assez d’habitants desservis', () => {
+  it('est proposée une seule fois, quand le dernier mode est débloqué et assez d’habitants desservis', () => {
     const game = advanced();
     const events = record(game);
     BALANCE.free.unlockShare = game.stats.servedShare + 0.01;

@@ -105,7 +105,7 @@ describe('import OpenStreetMap', () => {
 
   it('garde les voies ferrées principales et crée une gare hors carte à chaque sortie', () => {
     expect(city.rails.nodes.some(([x, y]) => Math.hypot(x - 50, y + 100) < 1)).toBe(false);
-    expect(city.offMapStations.map((s) => s.name)).toEqual(['vers Sète', 'vers Nîmes']);
+    expect(city.offMapStations.map((s) => s.name)).toEqual(['vers l’ouest', 'vers l’est']);
     expect(city.offMapStations[0].x).toBeLessThan(-900);
     expect(city.offMapStations[1].x).toBeGreaterThan(900);
   });
@@ -186,5 +186,49 @@ describe('import OpenStreetMap', () => {
       const bus10 = c.transit![2];
       expect(bus10.paths).toEqual([[[0, 0], [500, 0]]]);
     });
+  });
+});
+
+describe('bord de mer et lignes de bus sans numéro', () => {
+  const opts = {
+    id: 'ile', name: 'Île', origin: ORIGIN, bbox: BBOX, population: 1000, version: 't',
+    transit: { name: 'Régie', network: /régie/i, ref: (t: Record<string, string>) => /^([A-Z]\d+)\b/.exec(t.name ?? '')?.[1] },
+  };
+  // la côte court du sud au nord à x = 300 : la terre est à gauche du trait, donc à l'ouest
+  const coast = way({ natural: 'coastline' }, [[300, -1200], [300, 1200]]);
+  // une île carrée au large, tracée dans le sens inverse des aiguilles d'une montre (terre à gauche)
+  const island = closed({ natural: 'coastline' }, [[600, -100], [800, -100], [800, 100], [600, 100], [600, -100]]);
+  const road = way({ highway: 'primary' }, [[-400, 0], [0, 0], [250, 0]], [10, 1, 11]);
+  const route = (name: string, colour?: string): OsmElement => ({
+    type: 'relation', id: nextId++, tags: { type: 'route', route: 'bus', name, network: 'Régie', ...(colour ? { colour } : {}) },
+    members: [
+      { type: 'way', role: '', ref: 5000, geometry: [at(0, -400), at(0, 250)] },
+      { type: 'node', role: 'stop', ref: 6000, ...at(0, -400) },
+      { type: 'node', role: 'stop_exit_only', ref: 6001, ...at(0, 200) },
+    ],
+  });
+  const city = buildCity([[coast, island, road, route('L3 - Régie', 'orange'), route('N1 - Régie'), route('Sans numéro')]], opts);
+  const inSea = (x: number, y: number) =>
+    city.water.some((r) => r.length === 4 && x >= r[0][0] && x <= r[1][0] && y >= r[0][1] && y <= r[2][1]);
+
+  it('remplit la mer du bon côté du trait de côte, île comprise', () => {
+    expect(inSea(600, 500)).toBe(true);
+    expect(inSea(-500, 500)).toBe(false);
+    expect(inSea(0, 0)).toBe(false);
+    expect(inSea(700, 0)).toBe(false);
+    expect(inSea(500, 0)).toBe(true);
+    expect(inSea(900, 0)).toBe(true);
+  });
+
+  it('lit le numéro dans le nom, traduit les couleurs nommées et prend les arrêts dans les lignes', () => {
+    expect(city.transit!.map((l) => l.ref)).toEqual(['L3', 'N1']);
+    expect(city.transit![0].colour).toBe('#e8943a');
+    expect(city.transit![1].colour).toMatch(/^#[0-9a-f]{6}$/);
+    expect(city.transitStops).toHaveLength(2);
+    expect(city.offMapStations).toEqual([]);
+  });
+
+  it('une ville sans trait de côte n’a pas de mer', () => {
+    expect(buildCity([[road]], opts).water).toEqual([]);
   });
 });

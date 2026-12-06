@@ -29,7 +29,7 @@ const PEOPLE: Record<string, { who: Persona[]; why: string[] }> = {
   },
   gare: {
     who: [['Karim', 'commercial', '🧑‍💼'], ['Élodie', 'consultante', '👩‍💼'], ['Paul', 'lycéen', '🧑']],
-    why: ['je ne cours plus après mon train.', 'je pars en week-end sans chercher où laisser la voiture.'],
+    why: ['je ne cours plus pour attraper mon départ.', 'je pars en week-end sans chercher où laisser la voiture.'],
   },
   stade: {
     who: [['Enzo', 'supporter', '🧢'], ['Maëlle', 'supportrice', '🧣']],

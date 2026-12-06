@@ -3,6 +3,11 @@ import type { Pt } from '../city/types';
 export type Mode = 'bus' | 'tram' | 'metro' | 'rer';
 export const MODES: Mode[] = ['bus', 'tram', 'metro', 'rer'];
 
+/** Les modes qu'une ville permet : pas de RER sans voie ferrée. */
+export function cityModes(city: { rails: { nodes: unknown[] } }): Mode[] {
+  return MODES.filter((m) => m !== 'rer' || city.rails.nodes.length > 1);
+}
+
 export interface Stop {
   x: number;
   y: number;

@@ -1,7 +1,7 @@
 # Transporty
 
 Un jeu de gestion détendu : choisissez une ville française et dessinez son réseau de transports en commun.
-La première version propose Montpellier.
+Deux villes pour commencer : Montpellier et Nouméa.
 
 - Budget de départ, calques pour repérer où vivent les habitants et où ils se rendent.
 - Lignes de bus d'abord, puis tram, métro et RER débloqués à mesure que le réseau transporte du monde.
@@ -24,7 +24,7 @@ Entrée pour terminer une ligne, Échap pour annuler, Espace pour mettre en paus
 npm test          # tests de la simulation
 npm run build     # vérification des types + site statique dans dist/
 npm run e2e       # parcours complet dans un navigateur (nécessite Playwright sur la machine)
-npm run import:city  # reconstruit la ville depuis data/osm
+npm run import:city  # reconstruit Montpellier depuis data/osm ; `npm run import:city -- noumea` pour Nouméa
 npm run gen:city     # remplace la ville par l'ancienne version dessinée à la main
 ```
 
@@ -34,9 +34,13 @@ npm run gen:city     # remplace la ville par l'ancienne version dessinée à la 
 
 ## Carte
 
-La carte de Montpellier vient d'OpenStreetMap (© les contributeurs d'OpenStreetMap, licence ODbL). Les exports
-Overpass sont dans `data/osm/` et `npm run import:city` en tire `public/cities/montpellier/city.json`
-(format décrit dans `src/city/types.ts`) : rues, voies ferrées, eau, parcs, bâtiments, et une estimation
-des habitants et des destinations par case de 250 m à partir des bâtiments.
+Deux villes : Montpellier et Nouméa. Les cartes viennent d'OpenStreetMap (© les contributeurs d'OpenStreetMap,
+licence ODbL). Les exports Overpass sont dans `data/osm/<ville>/` et `npm run import:city -- <ville>` en tire
+`public/cities/<ville>/city.json` (format décrit dans `src/city/types.ts`) : rues, voies ferrées, eau, mer
+(déduite du trait de côte), parcs, bâtiments, lignes du réseau réel, et une estimation des habitants et des
+destinations par case de 250 m à partir des bâtiments. Les réglages de chaque ville sont dans `tools/osm/write.ts`.
+
+Une ville sans voie ferrée (Nouméa) se joue sans RER ; une petite ville reçoit un `demandScale` pour que les
+prix restent les mêmes partout.
 
 `npm run gen:city` réécrit ce fichier avec l'ancienne ville dessinée à la main (`tools/placeholder`).

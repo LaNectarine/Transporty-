@@ -1,4 +1,4 @@
-import { ACHIEVEMENTS } from '../sim/achievements';
+import { achievementsFor } from '../sim/achievements';
 import type { Game } from '../sim/game';
 import { el } from './dom';
 
@@ -14,8 +14,9 @@ export function createAchievementsPanel(parent: HTMLElement, hud: HTMLElement, g
     veil = null;
   };
 
+  const ACHIEVEMENTS = achievementsFor(game.city);
   const render = () => {
-    const earned = game.state.achievements;
+    const earned = game.state.achievements.filter((id) => ACHIEVEMENTS.some((a) => a.id === id));
     button.textContent = `📒 ${earned.length}/${ACHIEVEMENTS.length}`;
     if (!veil || shown === earned.length) return;
     shown = earned.length;

@@ -1,7 +1,7 @@
 import type { Overlay } from '../render/overlays';
 import { BALANCE } from '../sim/balance';
 import type { Game } from '../sim/game';
-import { MODES, type Mode } from '../sim/types';
+import { cityModes, type Mode } from '../sim/types';
 import { el, int } from './dom';
 
 const ICON: Record<Mode, string> = { bus: '🚌', tram: '🚊', metro: '🚇', rer: '🚆' };
@@ -24,7 +24,7 @@ export function createToolbar(
   const bar = el('div', 'toolbar panel');
   const modes = el('div', 'modes');
   const modeButtons = new Map<Mode, { button: HTMLButtonElement; sub: HTMLElement; gauge: HTMLElement }>();
-  for (const mode of MODES) {
+  for (const mode of cityModes(game.city)) {
     const button = el('button', 'mode', '', { 'data-mode': mode });
     button.appendChild(el('span', 'icon', ICON[mode]));
     const text = el('span', 'text');

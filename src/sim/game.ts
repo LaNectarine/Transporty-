@@ -8,7 +8,7 @@ import { growCity, grownPop, type Growth } from './growth';
 import { generateRequest, isSatisfied, newRequestsState, type Request, type RequestsState } from './requests';
 import { computeStats, type NetworkStats } from './ridership';
 import { createRouter, pathLength, type Router } from './routing';
-import { MODES, type Line, type Mode, type Stop } from './types';
+import { cityModes, type Line, type Mode, type Stop } from './types';
 
 export type Speed = 0 | 1 | 3;
 
@@ -177,7 +177,7 @@ export class Game {
     const earned = newlyEarned(
       {
         city: this.city, basePop: this.basePop, lines: s.lines, stats: this.stats, money: s.money,
-        requestsDone: s.requests.done, duelBadges: s.duel.length, free: s.free, tally: s.tally,
+        requestsDone: s.requests.done, duelBadges: s.duel.length, duelRounds: duel(this.city, []).length, free: s.free, tally: s.tally,
       },
       s.achievements,
     );
@@ -206,11 +206,12 @@ export class Game {
       this.state.money += request.reward;
       this.emit({ type: 'request-done', request });
     }
-    for (const round of duel(this.city, this.state.lines)) {
+    const rounds = duel(this.city, this.state.lines);
+    for (const round of rounds) {
       if (!round.won || this.state.duel.includes(round.id)) continue;
       this.state.duel.push(round.id);
       this.state.money += BALANCE.duel.bonus;
-      this.emit({ type: 'duel-won', round, all: this.state.duel.length === 4 });
+      this.emit({ type: 'duel-won', round, all: rounds.every((r) => this.state.duel.includes(r.id)) });
     }
     this.checkAchievements();
     this.emit({ type: 'changed' });
@@ -269,7 +270,7 @@ export class Game {
     s.money += balance.net;
     this.emit({ type: 'month', net: balance.net });
 
-    for (const mode of MODES) {
+    for (const mode of cityModes(this.city)) {
       if (!s.unlocked.includes(mode) && this.stats.totalRiders >= BALANCE.modes[mode].unlockRiders) {
         s.unlocked.push(mode);
         this.emit({ type: 'unlock', mode });
@@ -328,7 +329,7 @@ export class Game {
       }
     }
     const f = s.free;
-    if (!f.offered && s.unlocked.includes('rer') && this.stats.servedShare >= BALANCE.free.unlockShare) {
+    if (!f.offered && s.unlocked.includes(cityModes(this.city).at(-1)!) && this.stats.servedShare >= BALANCE.free.unlockShare) {
       f.offered = true;
       this.emit({ type: 'free-offered' });
     }

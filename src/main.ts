@@ -25,7 +25,7 @@ import { Game, dateLabel, type GameState } from './sim/game';
 import { clearGame, loadGame, safeStorage, saveGame } from './sim/save';
 import { createBuildTool } from './ui/buildTool';
 import { el, euros, int, percent } from './ui/dom';
-import { showHome } from './ui/home';
+import { showHome, type HomeCity } from './ui/home';
 import { createHud } from './ui/hud';
 import { createLinePanel } from './ui/linePanel';
 import { createToasts } from './ui/toasts';
@@ -223,8 +223,8 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
       sound.play(e.all ? 'finale' : 'unlock');
       confetti(ui, e.all ? 110 : 50);
       toasts.show(
-        e.all ? `Vous avez battu la ${city.transitName} !` : `Badge « ${e.round.badge} »`,
-        `${e.round.label} : ${roundValue(e.round, e.round.you)} contre ${roundValue(e.round, e.round.rival)} pour la ${city.transitName}. Prime de ${euros(BALANCE.duel.bonus)}.`,
+        e.all ? `Vous avez battu le réseau ${city.transitName} !` : `Badge « ${e.round.badge} »`,
+        `${e.round.label} : ${roundValue(e.round, e.round.you)} contre ${roundValue(e.round, e.round.rival)} pour le réseau ${city.transitName}. Prime de ${euros(BALANCE.duel.bonus)}.`,
         10,
       );
     } else if (e.type === 'completed') {
@@ -301,19 +301,42 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
   saveGame(storage, game.state);
 }
 
+const CITIES: HomeCity[] = [
+  { id: 'montpellier', name: 'Montpellier', note: 'Bus, tram, métro, RER' },
+  { id: 'noumea', name: 'Nouméa', note: 'Bus, tram, métro · en bord de lagon' },
+];
+
 async function start(): Promise<void> {
   const app = document.getElementById('app')!;
-  const city = await loadCity('montpellier');
-  const view = createView(app, city);
+  const prefs = loadPrefs(storage);
+  // ?ville=noumea ouvre directement cette ville à l'accueil
+  const asked = new URLSearchParams(window.location.search).get('ville') ?? prefs.city;
+  let id = CITIES.some((c) => c.id === asked) ? asked! : CITIES[0].id;
+  let city = await loadCity(id);
+  let view = createView(app, city);
   view.rig.setIdle(true);
-  const saved = loadGame(storage, city.id, city.version);
+  const versions = new Map([[id, city.version]]);
+  const begin = (fresh: boolean) => {
+    if (fresh) clearGame(storage, city.id);
+    savePrefs(storage, { ...loadPrefs(storage), city: city.id });
+    startGame(app, view, city, fresh ? null : loadGame(storage, city.id, city.version));
+  };
   showHome(app, {
-    hasSave: !!saved,
-    onContinue: () => startGame(app, view, city, saved),
-    onNew: () => {
-      clearGame(storage, city.id);
-      startGame(app, view, city, null);
+    cities: CITIES,
+    selected: id,
+    // tant qu'une ville n'a pas été ouverte, on ne sait pas si sa partie est encore valable : on regarde juste s'il y en a une
+    hasSave: (c) => (versions.has(c) ? !!loadGame(storage, c, versions.get(c)!) : storage.getItem(`transporty.save.${c}`) !== null),
+    onPick: async (next) => {
+      const loaded = await loadCity(next);
+      view.dispose();
+      id = next;
+      city = loaded;
+      versions.set(id, city.version);
+      view = createView(app, city);
+      view.rig.setIdle(true);
     },
+    onContinue: () => begin(false),
+    onNew: () => begin(true),
   });
   let frames = 0;
   view.onFrame(() => {

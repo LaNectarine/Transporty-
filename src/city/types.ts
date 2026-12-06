@@ -56,5 +56,7 @@ export interface CityData {
   transitName?: string;
   transit?: TransitLine[];
   /** arrêts connus du réseau réel ; à défaut, on en suppose le long des lignes */
+  /** multiplie la demande de transport : une petite ville reste jouable avec les mêmes prix */
+  demandScale?: number;
   transitStops?: { x: number; y: number; mode: 'tram' | 'bus' }[];
 }

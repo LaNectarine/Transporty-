@@ -19,6 +19,8 @@ export interface View {
   capture(): HTMLCanvasElement;
   /** Hauteur des immeubles par cellule, en facteur de leur hauteur d'origine. */
   setRise(rise: ArrayLike<number>): void;
+  /** Arrête le rendu et retire la carte de la page (pour changer de ville). */
+  dispose(): void;
 }
 
 const SKY = {
@@ -89,7 +91,9 @@ export function createView(container: HTMLElement, city: CityData): View {
   const projected = new THREE.Vector3();
   let last = performance.now();
 
+  let disposed = false;
   const frame = (now: number) => {
+    if (disposed) return;
     const elapsed = (now - last) / 1000;
     const dt = Math.min(0.1, elapsed);
     last = now;
@@ -128,7 +132,7 @@ export function createView(container: HTMLElement, city: CityData): View {
         }
       }
     }
-    requestAnimationFrame(frame);
+    if (!disposed) requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
 
@@ -139,6 +143,19 @@ export function createView(container: HTMLElement, city: CityData): View {
     rig,
     city,
     onFrame: (cb) => void callbacks.push(cb),
+    dispose() {
+      disposed = true;
+      window.removeEventListener('resize', resize);
+      scene.traverse((o) => {
+        const m = o as THREE.Mesh;
+        m.geometry?.dispose();
+        for (const mat of Array.isArray(m.material) ? m.material : m.material ? [m.material] : []) mat.dispose();
+      });
+      renderer.dispose();
+      renderer.forceContextLoss();
+      canvas.remove();
+      labelLayer.remove();
+    },
     setRise: (rise) => raiseBuildings(mesh.buildings, rise),
     capture() {
       renderer.render(scene, rig.camera);

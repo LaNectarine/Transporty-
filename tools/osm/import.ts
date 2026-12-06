@@ -9,7 +9,7 @@ export interface OsmElement {
   lon?: number;
   nodes?: number[];
   geometry?: ({ lat: number; lon: number } | null)[];
-  members?: { type: string; role: string; ref?: number; geometry?: ({ lat: number; lon: number } | null)[] }[];
+  members?: { type: string; role: string; ref?: number; lat?: number; lon?: number; geometry?: ({ lat: number; lon: number } | null)[] }[];
 }
 
 export interface ImportOptions {
@@ -20,6 +20,8 @@ export interface ImportOptions {
   bbox: { south: number; west: number; north: number; east: number };
   /** habitants de la commune, répartis sur ses logements */
   population: number;
+  /** nom de la commune qui totalise `population`, quand les données en contiennent plusieurs */
+  commune?: string;
   version: string;
   /** étiquettes de secours quand les données ne contiennent aucun nom de quartier */
   fallbackLabels?: { name: string; x: number; y: number }[];
@@ -27,7 +29,123 @@ export interface ImportOptions {
   places?: { name: string; lat: number; lon: number; kind: string }[];
   /** réseau réel à montrer en calque : son nom, et le motif qui reconnaît ses lignes de bus */
   /** `stops` : nœuds d'arrêt du réseau réel (membres de ses lignes), fournis à part des autres sources */
-  transit?: { name: string; network: RegExp; stops?: OsmElement[] };
+  /** `ref` : numéro d'une ligne quand la donnée ne le porte pas dans son champ habituel */
+  transit?: { name: string; network: RegExp; stops?: OsmElement[]; ref?: (tags: Record<string, string>) => string | undefined };
+  /** gares hors carte, là où les voies quittent la carte à l'ouest puis à l'est */
+  offMap?: { west: { name: string; pop: number; dest: number }; east: { name: string; pop: number; dest: number } };
+  /** multiplie la demande de transport, pour qu'une petite ville reste jouable avec les mêmes prix */
+  demandScale?: number;
+}
+
+/** Couleurs nommées que l'on rencontre dans les données, en version douce. */
+const NAMED_COLOURS: Record<string, string> = {
+  red: '#d9534f', orange: '#e8943a', yellow: '#e2c044', green: '#5fae6b', blue: '#4f8fd0', purple: '#9166c4',
+  brown: '#9b7653', black: '#4a4a52', pink: '#dd6fa5', grey: '#8d8a84', gray: '#8d8a84',
+};
+/** Pour les lignes sans couleur connue. */
+const SPARE_COLOURS = ['#3fa7a0', '#c96f8f', '#7d8fd6', '#b0a13c', '#d07f5a', '#6aa3c2', '#a57fc9', '#74a86a'];
+
+/** Taille des cases (m) qui servent à reconnaître la mer. */
+const SEA_CELL = 6;
+
+/**
+ * La mer, déduite du trait de côte : dans les données, la terre est toujours à gauche du trait.
+ * La carte est découpée en petites cases ; le trait fait barrage, chaque zone fermée est classée
+ * mer ou terre selon le côté du trait qu'elle touche le plus, puis la mer est rendue en bandes.
+ */
+function seaPolygons(coast: Pt[][], b: { minX: number; minY: number; maxX: number; maxY: number }): Pt[][] {
+  if (coast.length === 0) return [];
+  const cols = Math.ceil((b.maxX - b.minX) / SEA_CELL);
+  const rows = Math.ceil((b.maxY - b.minY) / SEA_CELL);
+  const zone = new Int32Array(cols * rows); // 0 = pas encore vu, -1 = trait de côte
+  const at = (x: number, y: number) => {
+    const c = Math.floor((x - b.minX) / SEA_CELL);
+    const r = Math.floor((y - b.minY) / SEA_CELL);
+    return c < 0 || r < 0 || c >= cols || r >= rows ? -1 : r * cols + c;
+  };
+  for (const line of coast) {
+    for (let i = 1; i < line.length; i++) {
+      const [ax, ay] = line[i - 1];
+      const [bx, by] = line[i];
+      const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / (SEA_CELL / 3)));
+      for (let s = 0; s <= steps; s++) {
+        const k = at(ax + ((bx - ax) * s) / steps, ay + ((by - ay) * s) / steps);
+        if (k >= 0) zone[k] = -1;
+      }
+    }
+  }
+  // zones fermées par le trait
+  let zones = 0;
+  const stack: number[] = [];
+  for (let start = 0; start < zone.length; start++) {
+    if (zone[start] !== 0) continue;
+    zones++;
+    zone[start] = zones;
+    stack.push(start);
+    while (stack.length) {
+      const k = stack.pop()!;
+      const c = k % cols;
+      if (c > 0 && zone[k - 1] === 0) { zone[k - 1] = zones; stack.push(k - 1); }
+      if (c < cols - 1 && zone[k + 1] === 0) { zone[k + 1] = zones; stack.push(k + 1); }
+      if (k >= cols && zone[k - cols] === 0) { zone[k - cols] = zones; stack.push(k - cols); }
+      if (k < zone.length - cols && zone[k + cols] === 0) { zone[k + cols] = zones; stack.push(k + cols); }
+    }
+  }
+  // vote : à droite du trait la mer, à gauche la terre
+  const votes = new Float64Array(zones + 1);
+  const reach = SEA_CELL * 2.5;
+  for (const line of coast) {
+    for (let i = 1; i < line.length; i++) {
+      const [ax, ay] = line[i - 1];
+      const [bx, by] = line[i];
+      const len = Math.hypot(bx - ax, by - ay);
+      if (len < 1) continue;
+      const nx = (by - ay) / len; // vers la droite du sens de parcours
+      const ny = -(bx - ax) / len;
+      const mx = (ax + bx) / 2;
+      const my = (ay + by) / 2;
+      const right = at(mx + nx * reach, my + ny * reach);
+      const left = at(mx - nx * reach, my - ny * reach);
+      if (right >= 0 && zone[right] > 0) votes[zone[right]] += len;
+      if (left >= 0 && zone[left] > 0) votes[zone[left]] -= len;
+    }
+  }
+  // bandes : par rangée, puis fusion des bandes identiques d'une rangée à l'autre ;
+  // le trait lui-même compte pour la mer quand il la touche, pour ne pas laisser de liseré
+  const isSea = (k: number) => zone[k] > 0 && votes[zone[k]] > 0;
+  const sea = new Uint8Array(cols * rows);
+  for (let k = 0; k < sea.length; k++) {
+    if (isSea(k)) sea[k] = 1;
+    else if (zone[k] === -1) {
+      const c = k % cols;
+      if ((c > 0 && isSea(k - 1)) || (c < cols - 1 && isSea(k + 1)) || (k >= cols && isSea(k - cols)) || (k < sea.length - cols && isSea(k + cols))) sea[k] = 1;
+    }
+  }
+  const out: Pt[][] = [];
+  let open = new Map<string, { c0: number; c1: number; r0: number }>();
+  const close = (v: { c0: number; c1: number; r0: number }, r1: number) => {
+    const x0 = b.minX + v.c0 * SEA_CELL;
+    const x1 = Math.min(b.maxX, b.minX + v.c1 * SEA_CELL);
+    const y0 = b.minY + v.r0 * SEA_CELL;
+    const y1 = Math.min(b.maxY, b.minY + r1 * SEA_CELL);
+    out.push([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
+  };
+  for (let r = 0; r <= rows; r++) {
+    const next = new Map<string, { c0: number; c1: number; r0: number }>();
+    if (r < rows) {
+      let c = 0;
+      while (c < cols) {
+        if (!sea[r * cols + c]) { c++; continue; }
+        const c0 = c;
+        while (c < cols && sea[r * cols + c]) c++;
+        const key = `${c0}-${c}`;
+        next.set(key, open.get(key) ?? { c0, c1: c, r0: r });
+      }
+    }
+    for (const [key, v] of open) if (!next.has(key)) close(v, r);
+    open = next;
+  }
+  return out;
 }
 
 const CELL = 250;
@@ -337,6 +455,8 @@ export function buildCity(sources: OsmElement[][], opts: ImportOptions): CityDat
   const rawLabels: { name: string; x: number; y: number; rank: number }[] = [];
   const rawBuildings: { poly: Pt[]; tags: Record<string, string> }[] = [];
   const tramTracks: Pt[][] = [];
+  const coast: Pt[][] = [];
+  const memberStops: OsmElement[] = [];
   const routes = new Map<string, { line: TransitLine; seen: Set<number> }>();
   /** Coupe un tracé aux bornes de la carte et l'allège. */
   const clipped = (pts: Pt[]): Pt[][] => {
@@ -371,18 +491,24 @@ export function buildCity(sources: OsmElement[][], opts: ImportOptions): CityDat
       continue;
     }
     if (e.type === 'relation') {
-      if (t.type === 'route' && (t.route === 'tram' || t.route === 'bus') && opts.transit && t.ref) {
+      const ref = t.type === 'route' && opts.transit ? (opts.transit.ref ? opts.transit.ref(t) : t.ref) : undefined;
+      if (t.type === 'route' && (t.route === 'tram' || t.route === 'bus') && opts.transit && ref) {
         const owner = `${t.network ?? ''} ${t.operator ?? ''}`;
         if (t.route === 'bus' && !opts.transit.network.test(owner)) continue;
-        const key = `${t.route}:${t.ref}`;
+        const key = `${t.route}:${ref}`;
         let entry = routes.get(key);
         if (!entry) {
-          const colour = /^#[0-9a-f]{6}$/i.test(t.colour ?? '') ? t.colour.toLowerCase() : t.route === 'tram' ? '#5b76c9' : '#8d8a84';
-          entry = { line: { ref: t.ref, mode: t.route, colour, paths: [] }, seen: new Set() };
+          const named = NAMED_COLOURS[(t.colour ?? '').toLowerCase()];
+          const spare = opts.transit.ref ? SPARE_COLOURS[routes.size % SPARE_COLOURS.length] : '#8d8a84';
+          const colour = /^#[0-9a-f]{6}$/i.test(t.colour ?? '') ? t.colour.toLowerCase() : (named ?? (t.route === 'tram' ? '#5b76c9' : spare));
+          entry = { line: { ref, mode: t.route, colour, paths: [] }, seen: new Set() };
           routes.set(key, entry);
         }
         // l'aller et le retour partagent presque toutes leurs rues : chaque tronçon n'est gardé qu'une fois
         for (const m of e.members ?? []) {
+          if (m.type === 'node' && /^(stop|platform)/.test(m.role) && m.lat !== undefined && m.lon !== undefined) {
+            memberStops.push({ type: 'node', id: m.ref ?? 0, lat: m.lat, lon: m.lon, tags: {} });
+          }
           if (m.type !== 'way' || m.role.startsWith('platform') || m.role.startsWith('stop')) continue;
           if (m.ref !== undefined) {
             if (entry.seen.has(m.ref)) continue;
@@ -393,8 +519,9 @@ export function buildCity(sources: OsmElement[][], opts: ImportOptions): CityDat
         continue;
       }
       const outers = (e.members ?? []).filter((m) => m.role === 'outer').map((m) => geom(m.geometry));
-      if (t.boundary === 'administrative') communeParts.push(...outers);
-      else if (t.natural === 'water') for (const ring of joinRings(outers)) pushPolygon(water, ring, 150);
+      if (t.boundary === 'administrative') {
+        if (!opts.commune || t.name === opts.commune) communeParts.push(...outers);
+      } else if (t.natural === 'water') for (const ring of joinRings(outers)) pushPolygon(water, ring, 150);
       else if (t.building) for (const ring of joinRings(outers)) rawBuildings.push({ poly: ring, tags: t });
       continue;
     }
@@ -408,7 +535,8 @@ export function buildCity(sources: OsmElement[][], opts: ImportOptions): CityDat
       if (!t.service && e.nodes && e.nodes.length === pts.length) railWays.push({ nodes: e.nodes, pts });
     } else if (t.railway === 'tram') {
       if (!t.service) tramTracks.push(...clipped(pts));
-    } else if (t.natural === 'water') pushPolygon(water, pts, 150);
+    } else if (t.natural === 'coastline') coast.push(pts);
+    else if (t.natural === 'water') pushPolygon(water, pts, 150);
     else if (t.waterway === 'river' || t.waterway === 'canal') {
       const line = [...keptIndices(pts, 2)].sort((a, b) => a - b).map((i) => pts[i]);
       if (line.some(inBounds)) water.push(ribbon(line, t.waterway === 'river' ? 22 : 8));
@@ -469,9 +597,13 @@ export function buildCity(sources: OsmElement[][], opts: ImportOptions): CityDat
     const pool = ends.length >= 2 ? ends : rails.nodes;
     const west = pool.reduce((a, b) => (b[0] < a[0] ? b : a));
     const east = pool.reduce((a, b) => (b[0] > a[0] ? b : a));
+    const names = opts.offMap ?? {
+      west: { name: 'vers l’ouest', pop: 40_000, dest: 0.06 },
+      east: { name: 'vers l’est', pop: 60_000, dest: 0.1 },
+    };
     offMapStations.push(
-      { name: 'vers Sète', x: west[0], y: west[1], pop: 40_000, dest: 0.06 },
-      { name: 'vers Nîmes', x: east[0], y: east[1], pop: 60_000, dest: 0.1 },
+      { name: names.west.name, x: west[0], y: west[1], pop: names.west.pop, dest: names.west.dest },
+      { name: names.east.name, x: east[0], y: east[1], pop: names.east.pop, dest: names.east.dest },
     );
   }
 
@@ -492,7 +624,7 @@ export function buildCity(sources: OsmElement[][], opts: ImportOptions): CityDat
 
   // Arrêts réels : quai et point d'arrêt d'un même arrêt, ou les deux sens d'une rue, n'en font qu'un.
   const transitStops: { x: number; y: number; mode: 'tram' | 'bus' }[] = [];
-  for (const e of opts.transit?.stops ?? []) {
+  for (const e of opts.transit?.stops ?? memberStops) {
     if (e.type !== 'node' || e.lat === undefined || e.lon === undefined) continue;
     const t = e.tags ?? {};
     const mode = t.railway === 'tram_stop' || t.tram === 'yes' ? 'tram' : 'bus';
@@ -518,12 +650,13 @@ export function buildCity(sources: OsmElement[][], opts: ImportOptions): CityDat
     buildings,
     roads,
     rails,
-    water,
+    water: [...seaPolygons(coast, bounds), ...water],
     parks,
     grid: { cell: CELL, cols, rows, originX: bounds.minX, originY: bounds.minY, pop, dest },
     offMapStations,
     labels: labels.length ? labels : (opts.fallbackLabels ?? []),
     ...(places.length > 0 ? { places } : {}),
+    ...(opts.demandScale && opts.demandScale !== 1 ? { demandScale: opts.demandScale } : {}),
     ...(opts.transit && transit.length > 0 ? { transitName: opts.transit.name, transit } : {}),
     ...(transit.length > 0 && transitStops.length > 0 ? { transitStops } : {}),
   };

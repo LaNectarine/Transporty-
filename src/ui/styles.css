@@ -522,6 +522,27 @@ button.primary:hover:not(:disabled) {
   font-weight: 700;
 }
 
+button.city {
+  border: 0;
+  font: inherit;
+  font-weight: 700;
+  color: inherit;
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+
+button.city:hover {
+  transform: translateY(-1px);
+}
+
+button.city small {
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
 .city.active {
   background: #fff;
   box-shadow: inset 0 0 0 2px var(--mint);
