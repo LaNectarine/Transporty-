@@ -7,7 +7,14 @@ import { pushRibbon } from './cityMesh';
 import { groundPoint } from './picking';
 import type { View } from './scene';
 
-const WIDTH: Record<Mode, number> = { bus: 9, tram: 12, metro: 14, rer: 17 };
+import { densityFactor } from '../ui/lineGroups';
+
+const WIDTH: Record<Mode, number> = { bus: 8, tram: 11, metro: 13, rer: 16 };
+/** Les modes lourds se dessinent par-dessus les bus ; la ligne choisie par-dessus tout. */
+const ORDER: Record<Mode, number> = { bus: 30, tram: 40, metro: 50, rer: 60 };
+const ORDER_SELECTED = 80;
+/** Opacité des autres lignes quand l'une d'elles est choisie. */
+const DIMMED = 0.28;
 const VEHICLE: Record<Mode, { len: number; w: number; h: number; kmh: number }> = {
   bus: { len: 13, w: 4.2, h: 4, kmh: 18 },
   tram: { len: 30, w: 4.4, h: 4.2, kmh: 22 },
@@ -145,19 +152,25 @@ export function createLinesView(view: View, game: Game): LinesView {
 
   const build = (line: Line): LineVisual => {
     const group = new THREE.Group();
-    const w = WIDTH[line.mode] * scale;
-    if (line.id === selected) add(group, lineGeometry(line.path, w * 1.7, false), overlayMaterial(0xffffff, 0.95), 20);
-    add(group, lineGeometry(line.path, w, line.mode === 'metro'), overlayMaterial(line.color), 21);
-    add(group, discs(line.stops, w * 1.15, 1.4), overlayMaterial(line.color), 22);
-    add(group, discs(line.stops, w * 0.7, 1.5), overlayMaterial(0xfffdf8), 23);
+    const isSelected = line.id === selected;
+    // la ligne choisie s'épaissit pour ressortir du réseau estompé
+    const w = WIDTH[line.mode] * scale * (isSelected ? 1.5 : 1);
+    const alpha = selected !== null && !isSelected ? DIMMED : 1;
+    const order = isSelected ? ORDER_SELECTED : ORDER[line.mode];
+    if (isSelected) add(group, lineGeometry(line.path, w * 1.7, false), overlayMaterial(0xffffff, 0.95), order);
+    add(group, lineGeometry(line.path, w, line.mode === 'metro'), overlayMaterial(line.color, alpha), order + 1);
+    add(group, discs(line.stops, w * 0.95, 1.4), overlayMaterial(line.color, alpha), order + 2);
+    add(group, discs(line.stops, w * 0.55, 1.5), overlayMaterial(0xfffdf8, alpha), order + 3);
     const v = VEHICLE[line.mode];
     const vehicles: THREE.Mesh[] = [];
     for (let i = 0; i < line.vehicles; i++) {
       const body = new THREE.Mesh(
         new RoundedBoxGeometry(v.len, v.h, v.w, 3, 1.4),
-        new THREE.MeshStandardMaterial({ color: 0xfffdf8, emissive: line.color, emissiveIntensity: 0.55, roughness: 0.6, depthTest: false, transparent: true }),
+        new THREE.MeshStandardMaterial({
+          color: 0xfffdf8, emissive: line.color, emissiveIntensity: 0.55, roughness: 0.6, depthTest: false, transparent: true, opacity: alpha,
+        }),
       );
-      body.renderOrder = 24;
+      body.renderOrder = order + 4;
       group.add(body);
       vehicles.push(body);
     }
@@ -165,7 +178,8 @@ export function createLinesView(view: View, game: Game): LinesView {
     return { key: '', group, track: track(line), vehicles, mode: line.mode };
   };
 
-  const keyOf = (l: Line) => `${l.path.length}|${l.lengthM}|${l.vehicles}|${l.stops.length}|${l.id === selected}|${scale}`;
+  const keyOf = (l: Line) =>
+    `${l.path.length}|${l.lengthM}|${l.vehicles}|${l.stops.length}|${selected === null ? '' : l.id === selected}|${scale}`;
 
   const sync = () => {
     const alive = new Set<number>();
@@ -195,11 +209,11 @@ export function createLinesView(view: View, game: Game): LinesView {
     const color = MODE_COLOR[draft.mode];
     const w = WIDTH[draft.mode] * scale;
     if (draft.path && draft.path.length > 1) {
-      add(draftGroup, lineGeometry(draft.path, w, draft.mode === 'metro'), overlayMaterial(color, 0.75), 25);
+      add(draftGroup, lineGeometry(draft.path, w, draft.mode === 'metro'), overlayMaterial(color, 0.75), 90);
     }
-    add(draftGroup, discs(draft.stops, w * 1.15, 1.6), overlayMaterial(color), 26);
-    add(draftGroup, discs(draft.stops, w * 0.7, 1.7), overlayMaterial(0xfffdf8), 27);
-    if (draft.hover) add(draftGroup, discs([draft.hover], w * 1.15, 1.6), overlayMaterial(color, 0.5), 26);
+    add(draftGroup, discs(draft.stops, w * 0.95, 1.6), overlayMaterial(color), 91);
+    add(draftGroup, discs(draft.stops, w * 0.55, 1.7), overlayMaterial(0xfffdf8), 92);
+    if (draft.hover) add(draftGroup, discs([draft.hover], w * 0.95, 1.6), overlayMaterial(color, 0.5), 91);
   };
 
   game.on((e) => {
@@ -209,14 +223,15 @@ export function createLinesView(view: View, game: Game): LinesView {
 
   view.onFrame((dt) => {
     // l'épaisseur des lignes suit le zoom pour rester lisible de loin
-    const wanted = Math.min(7, Math.max(1, view.rig.distance() / 1300));
+    // …et s'affine quand le réseau devient dense, pour que les lignes ne se recouvrent pas
+    const wanted = Math.min(5.5, Math.max(1, view.rig.distance() / 1500)) * densityFactor(game.state.lines.length);
     if (Math.abs(wanted - scale) / scale > 0.12) {
       scale = wanted;
       sync();
       renderDraft();
     }
     clock += dt * game.state.speed;
-    const vScale = Math.min(9, Math.max(1.5, scale * 1.6));
+    const vScale = Math.min(7, Math.max(1.2, scale * 1.5));
     for (const visual of visuals.values()) {
       const t = visual.track;
       if (t.length <= 0) continue;

@@ -265,34 +265,79 @@ button.primary:hover:not(:disabled) {
   position: absolute;
   left: 16px;
   top: 96px;
-  display: grid;
-  gap: 6px;
+  width: 214px;
+  box-sizing: border-box;
   max-height: calc(100% - 220px);
-  overflow: auto;
-  padding: 2px;
+  overflow-y: auto;
+  padding: 8px;
+  display: grid;
+  gap: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(120, 95, 80, 0.28) transparent;
+}
+
+.line-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.line-list::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: rgba(120, 95, 80, 0.28);
+}
+
+.line-list .group {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 4px 6px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  background: none;
+  box-shadow: none;
+}
+
+.line-list .chips {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-bottom: 4px;
 }
 
 .chip {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 14px 7px 10px;
-  font-size: 13px;
-  background: var(--panel);
-  backdrop-filter: blur(10px);
+  gap: 5px;
+  min-width: 0;
+  padding: 5px 6px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
-.chip i,
+.chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chip.full {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+.chip i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: none;
+}
+
 .line-panel .head i {
   width: 12px;
   height: 12px;
   border-radius: 50%;
   flex: none;
-}
-
-.chip em {
-  color: var(--accent);
-  font-size: 9px;
 }
 
 .line-panel {

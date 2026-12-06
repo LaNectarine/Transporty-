@@ -3,6 +3,7 @@ import { refund } from '../sim/economy';
 import type { Game } from '../sim/game';
 import { createConfirm } from './confirm';
 import { el, euros, int, signedEuros } from './dom';
+import { MODE_LABEL, groupLines, shortName } from './lineGroups';
 
 export interface LinePanel {
   select(lineId: number | null): void;
@@ -14,7 +15,8 @@ export function createLinePanel(
   game: Game,
   opts: { onSelect(lineId: number | null): void; onExtend(lineId: number): void; warn(message: string): void },
 ): LinePanel {
-  const list = el('div', 'line-list');
+  const list = el('div', 'line-list panel hidden');
+  const folded = new Set<string>();
   const panel = el('div', 'line-panel panel hidden');
   parent.append(list, panel);
   let current: number | null = null;
@@ -28,16 +30,36 @@ export function createLinePanel(
   };
 
   const render = () => {
+    const scroll = list.scrollTop;
     list.replaceChildren();
-    for (const line of game.state.lines) {
-      const chip = el('button', `chip${line.id === current ? ' on' : ''}`, '', { 'data-line': String(line.id) });
-      const dot = el('i');
-      dot.style.background = line.color;
-      chip.append(dot, el('span', '', line.name));
-      if (game.stats.perLine.get(line.id)?.saturated) chip.appendChild(el('em', '', '●'));
-      chip.addEventListener('click', () => select(line.id === current ? null : line.id));
-      list.appendChild(chip);
+    list.classList.toggle('hidden', game.state.lines.length === 0);
+    for (const group of groupLines(game.state.lines)) {
+      const closed = folded.has(group.mode);
+      const head = el('button', 'group', '', { 'data-group': group.mode, 'aria-expanded': String(!closed) });
+      head.append(el('span', '', MODE_LABEL[group.mode]), el('small', '', `${group.lines.length} ${closed ? '▸' : '▾'}`));
+      head.addEventListener('click', () => {
+        if (closed) folded.delete(group.mode);
+        else folded.add(group.mode);
+        render();
+      });
+      list.appendChild(head);
+      if (closed) continue;
+      const chips = el('div', 'chips');
+      for (const line of group.lines) {
+        const saturated = game.stats.perLine.get(line.id)?.saturated;
+        const chip = el('button', `chip${line.id === current ? ' on' : ''}${saturated ? ' full' : ''}`, '', {
+          'data-line': String(line.id),
+          title: saturated ? `${line.name} — saturée` : line.name,
+        });
+        const dot = el('i');
+        dot.style.background = line.color;
+        chip.append(dot, el('span', '', shortName(line.name)));
+        chip.addEventListener('click', () => select(line.id === current ? null : line.id));
+        chips.appendChild(chip);
+      }
+      list.appendChild(chips);
     }
+    list.scrollTop = scroll;
 
     const line = game.state.lines.find((l) => l.id === current);
     const stats = line && game.stats.perLine.get(line.id);
