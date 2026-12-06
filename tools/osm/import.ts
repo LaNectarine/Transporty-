@@ -23,6 +23,8 @@ export interface ImportOptions {
   version: string;
   /** étiquettes de secours quand les données ne contiennent aucun nom de quartier */
   fallbackLabels?: { name: string; x: number; y: number }[];
+  /** lieux connus que les habitants demandent à relier */
+  places?: { name: string; lat: number; lon: number; kind: string }[];
   /** réseau réel à montrer en calque : son nom, et le motif qui reconnaît ses lignes de bus */
   transit?: { name: string; network: RegExp };
 }
@@ -487,6 +489,13 @@ export function buildCity(sources: OsmElement[][], opts: ImportOptions): CityDat
     transit.unshift({ ref: '', mode: 'tram', colour: '#5b76c9', paths: tramTracks });
   }
 
+  const places = (opts.places ?? [])
+    .map((p) => {
+      const [x, y] = xy(p);
+      return { name: p.name, x: r1(x), y: r1(y), kind: p.kind };
+    })
+    .filter((p) => inBounds([p.x, p.y]));
+
   return {
     id: opts.id,
     name: opts.name,
@@ -501,6 +510,7 @@ export function buildCity(sources: OsmElement[][], opts: ImportOptions): CityDat
     grid: { cell: CELL, cols, rows, originX: bounds.minX, originY: bounds.minY, pop, dest },
     offMapStations,
     labels: labels.length ? labels : (opts.fallbackLabels ?? []),
+    ...(places.length > 0 ? { places } : {}),
     ...(opts.transit && transit.length > 0 ? { transitName: opts.transit.name, transit } : {}),
   };
 }

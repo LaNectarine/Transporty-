@@ -612,3 +612,82 @@ button.primary:hover:not(:disabled) {
   font-size: 11px;
   color: var(--ink-soft);
 }
+
+/* ---------- demandes des habitants ---------- */
+.requests {
+  position: absolute;
+  right: 16px;
+  top: 96px;
+  width: 250px;
+  display: grid;
+  gap: 8px;
+}
+
+/* la fiche d'une ligne prend la place quand elle est ouverte */
+.line-panel:not(.hidden) ~ .requests {
+  display: none;
+}
+
+.requests > .label {
+  padding-left: 6px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.request {
+  padding: 12px 14px;
+  display: grid;
+  gap: 6px;
+  cursor: pointer;
+  animation: rise 0.4s ease both;
+  transition: transform 0.25s, box-shadow 0.25s;
+}
+
+.request:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 30px rgba(120, 90, 70, 0.2), inset 0 0 0 1.5px #f2a23c;
+}
+
+.request .head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.25;
+}
+
+.request .close {
+  margin: -4px -6px 0 auto;
+  padding: 0 8px;
+  font-size: 16px;
+  background: none;
+  box-shadow: none;
+  color: var(--ink-soft);
+}
+
+.request p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  line-height: 1.4;
+}
+
+.request .foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.request .reward {
+  font-size: 13px;
+  font-weight: 600;
+  color: #c47a1c;
+  font-variant-numeric: tabular-nums;
+}
+
+.request small {
+  font-size: 11px;
+  color: var(--ink-soft);
+}

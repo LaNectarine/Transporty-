@@ -4,13 +4,15 @@ import type { CityData } from './city/types';
 import { createLinesView } from './render/linesView';
 import { showEnding } from './ui/ending';
 import { createOverlays } from './render/overlays';
+import { createRequestMarkers } from './render/requestMarkers';
 import { createTransitView } from './render/transitView';
+import { createRequestsPanel, requestTitle } from './ui/requestsPanel';
 import { createView, type View } from './render/scene';
 import { BALANCE } from './sim/balance';
 import { Game, type GameState } from './sim/game';
 import { clearGame, loadGame, safeStorage, saveGame } from './sim/save';
 import { createBuildTool } from './ui/buildTool';
-import { el, int, percent } from './ui/dom';
+import { el, euros, int, percent } from './ui/dom';
 import { showHome } from './ui/home';
 import { createHud } from './ui/hud';
 import { createLinePanel } from './ui/linePanel';
@@ -79,6 +81,12 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
       : undefined,
   });
 
+  const markers = createRequestMarkers(view, game);
+  createRequestsPanel(ui, game, {
+    onHover: (id) => markers.highlight(id),
+    onShow: (req) => view.rig.frame([req.a, req.b].filter((p) => !!p).map((p) => [p.x, p.y])),
+  });
+
   // clic sur une ligne de la carte quand aucun outil n'est en main
   view.canvas.addEventListener('pointerup', (e) => {
     if (e.button !== 0 || tool.active() || view.rig.dragged()) return;
@@ -95,6 +103,10 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
       toasts.show(`Le ${MODE_NAME[e.mode]} est débloqué !`, `Votre réseau transporte plus de ${int(BALANCE.modes[e.mode].unlockRiders)} voyageurs par mois.`, 9);
     } else if (e.type === 'milestone') {
       toasts.show(`${percent(e.share)} des habitants desservis`, 'La ville vous remercie : la subvention augmente.');
+    } else if (e.type === 'request-new') {
+      toasts.show('Une demande des habitants', `${requestTitle(e.request)} — rien ne presse, la prime attendra.`, 7);
+    } else if (e.type === 'request-done') {
+      toasts.show('Merci !', `${requestTitle(e.request)} : la demande est exaucée. Prime de ${euros(e.request.reward)}.`, 8);
     } else if (e.type === 'free-offered') {
       toasts.show(
         'Et si les transports devenaient gratuits ?',

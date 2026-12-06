@@ -50,6 +50,8 @@ export interface CityData {
   grid: CityGrid;
   offMapStations: OffMapStation[];
   labels: { name: string; x: number; y: number }[];
+  /** lieux connus de la ville (gare, hôpital, stade…), que les habitants demandent à relier */
+  places?: { name: string; x: number; y: number; kind: string }[];
   /** nom du réseau réel, par exemple « TaM » */
   transitName?: string;
   transit?: TransitLine[];

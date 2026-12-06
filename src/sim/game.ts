@@ -1,6 +1,7 @@
 import type { CityData, Pt } from '../city/types';
 import { BALANCE } from './balance';
 import { buildCost, extendCost, monthlyBalance, refund } from './economy';
+import { generateRequest, isSatisfied, newRequestsState, type Request, type RequestsState } from './requests';
 import { computeStats, type NetworkStats } from './ridership';
 import { createRouter, pathLength, type Router } from './routing';
 import { MODES, type Line, type Mode, type Stop } from './types';
@@ -25,6 +26,7 @@ export interface GameState {
   milestonesReached: number[];
   /** Gratuité : proposée, en cours, mois consécutifs sans déficit, objectif atteint. */
   free: { offered: boolean; on: boolean; months: number; done: boolean };
+  requests: RequestsState;
 }
 
 export type GameEvent =
@@ -33,6 +35,8 @@ export type GameEvent =
   | { type: 'milestone'; share: number }
   | { type: 'advice'; lineId: number }
   | { type: 'free-offered' }
+  | { type: 'request-new'; request: Request }
+  | { type: 'request-done'; request: Request }
   | { type: 'completed' }
   | { type: 'changed' };
 
@@ -71,6 +75,7 @@ export function newGameState(cityId: string, cityVersion = ''): GameState {
     unlocked: ['bus'],
     milestonesReached: [],
     free: { offered: false, on: false, months: 0, done: false },
+    requests: newRequestsState(),
   };
 }
 
@@ -98,6 +103,7 @@ export class Game {
     this.state = state ?? newGameState(city.id, city.version);
     // les parties d'avant la gratuité n'ont pas ce champ
     this.state.free ??= { offered: false, on: false, months: 0, done: false };
+    this.state.requests ??= newRequestsState();
     this.router = createRouter(city);
     this.stats = computeStats(city, this.state.lines, this.state.free.on);
   }
@@ -113,6 +119,15 @@ export class Game {
 
   private networkChanged(): void {
     this.stats = computeStats(this.city, this.state.lines, this.state.free.on);
+    // les demandes que le réseau vient de satisfaire sont récompensées sur-le-champ
+    const r = this.state.requests;
+    const granted = r.active.filter((req) => isSatisfied(this.state.lines, req));
+    r.active = r.active.filter((req) => !granted.includes(req));
+    for (const request of granted) {
+      r.done += 1;
+      this.state.money += request.reward;
+      this.emit({ type: 'request-done', request });
+    }
     this.emit({ type: 'changed' });
   }
 
@@ -138,6 +153,14 @@ export class Game {
       this.networkChanged();
     }
     return { ok: true };
+  }
+
+  /** Écarte une demande, sans conséquence : une autre viendra plus tard. */
+  dismissRequest(id: number): void {
+    const r = this.state.requests;
+    if (!r.active.some((q) => q.id === id)) return;
+    r.active = r.active.filter((q) => q.id !== id);
+    this.emit({ type: 'changed' });
   }
 
   setSpeed(s: Speed): void {
@@ -171,6 +194,16 @@ export class Game {
       if (!s.milestonesReached.includes(share) && this.stats.servedShare >= share) {
         s.milestonesReached.push(share);
         this.emit({ type: 'milestone', share });
+      }
+    }
+    const r = s.requests;
+    if (s.month >= r.nextAt && r.active.length < BALANCE.requests.maxActive) {
+      r.nextAt = s.month + BALANCE.requests.everyMonths;
+      const request = generateRequest(this.city, this.router, s.lines, s.unlocked, r);
+      if (request) {
+        r.nextId += 1;
+        r.active.push(request);
+        this.emit({ type: 'request-new', request });
       }
     }
     const f = s.free;

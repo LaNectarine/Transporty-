@@ -27,6 +27,22 @@ const city = buildCity(sources, {
   bbox: { south: 43.565, west: 3.8, north: 43.655, east: 3.95 },
   population: 300_000,
   version: `osm-${stamp}`,
+  // positions relevées à la main, à une centaine de mètres près
+  places: [
+    { name: 'Gare Saint-Roch', lat: 43.6047, lon: 3.8807, kind: 'gare' },
+    { name: 'Gare Sud de France', lat: 43.5946, lon: 3.9237, kind: 'gare' },
+    { name: 'Place de la Comédie', lat: 43.6086, lon: 3.8797, kind: 'centre' },
+    { name: 'CHU Lapeyronie', lat: 43.6306, lon: 3.8517, kind: 'hopital' },
+    { name: 'Faculté des Sciences', lat: 43.6319, lon: 3.8644, kind: 'campus' },
+    { name: 'Université Paul-Valéry', lat: 43.6325, lon: 3.87, kind: 'campus' },
+    { name: 'Stade de la Mosson', lat: 43.6222, lon: 3.812, kind: 'stade' },
+    { name: 'Odysseum', lat: 43.604, lon: 3.9196, kind: 'commerce' },
+    { name: 'Zoo de Lunaret', lat: 43.64, lon: 3.874, kind: 'loisirs' },
+    { name: 'Le Corum', lat: 43.614, lon: 3.8822, kind: 'culture' },
+    { name: 'Hôtel de Ville', lat: 43.599, lon: 3.897, kind: 'mairie' },
+    { name: 'Parc Montcalm', lat: 43.599, lon: 3.856, kind: 'loisirs' },
+    { name: 'Promenade du Peyrou', lat: 43.6113, lon: 3.8706, kind: 'loisirs' },
+  ],
   transit: { name: 'TaM', network: /\btam\b/i },
   fallbackLabels: QUARTIERS.map((k) => ({ name: k.name, x: k.x, y: k.y })),
 });
@@ -40,5 +56,6 @@ console.log(
     `${city.rails.nodes.length} nœuds de rail, ${city.water.length} plans d'eau, ${city.parks.length} parcs, ` +
     `${city.labels.length} étiquettes → ${out} (${(json.length / 1e6).toFixed(1)} Mo)`,
 );
+console.log('lieux :', (city.places ?? []).map((p) => p.name).join(', ') || 'aucun');
 console.log('réseau réel :', (city.transit ?? []).map((l) => `${l.mode} ${l.ref || '(rails)'}`).join(', ') || 'aucun');
 console.log('gares hors carte :', city.offMapStations.map((s) => `${s.name} (${Math.round(s.x)}, ${Math.round(s.y)})`).join(' ; '));

@@ -15,6 +15,8 @@ export interface CameraRig {
   dragged(): boolean;
   /** Vue d'ensemble qui tourne lentement (écran d'accueil), ou arrivée sur la ville. */
   setIdle(idle: boolean): void;
+  /** Cadre en douceur les points donnés (mètres de la carte). */
+  frame(points: [number, number][]): void;
 }
 
 export function createCameraRig(canvas: HTMLCanvasElement, city: CityData): CameraRig {
@@ -94,6 +96,16 @@ export function createCameraRig(canvas: HTMLCanvasElement, city: CityData): Came
     target,
     distance: () => dist,
     dragged: () => lastMoved >= 5,
+    frame(points) {
+      if (points.length === 0) return;
+      const xs = points.map((p) => p[0]);
+      const ys = points.map((p) => p[1]);
+      target.x = (Math.min(...xs) + Math.max(...xs)) / 2;
+      target.z = -(Math.min(...ys) + Math.max(...ys)) / 2;
+      const span = Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+      goalDist = Math.min(9000, Math.max(1800, span * 1.7));
+      arriving = true;
+    },
     setIdle(value: boolean) {
       idle = value;
       arriving = true;

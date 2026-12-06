@@ -40,6 +40,20 @@ export interface Balance {
   offMapLinkDistM: number;
   modes: Record<Mode, ModeBalance>;
   milestones: number[];
+  /** Demandes des habitants. */
+  requests: {
+    maxActive: number;
+    /** mois de la première demande, puis écart entre deux arrivées */
+    firstMonth: number;
+    everyMonths: number;
+    minDistM: number;
+    maxDistM: number;
+    /** part des demandes qui exigent un tram ou un métro direct, une fois ces modes débloqués */
+    directChance: number;
+    rerChance: number;
+    /** primes : [fixe, par mètre entre les deux lieux] */
+    reward: { link: [number, number]; tram: [number, number]; metro: [number, number]; rer: number };
+  };
   /** Gratuité : l'objectif de fin de partie. */
   free: {
     /** part d'habitants desservis à partir de laquelle elle est proposée (il faut aussi le RER) */
@@ -75,5 +89,15 @@ export const BALANCE: Balance = {
     rer: { radius: 1000, capacity: 900, speedKmh: 60, speedFactor: 2.0, costKm: 120_000, costStop: 30_000, costVehicle: 500_000, upkeepVehicle: 18_000, upkeepKm: 1_000, unlockRiders: 600_000 },
   },
   milestones: [0.25, 0.5, 0.75],
+  requests: {
+    maxActive: 3,
+    firstMonth: 2,
+    everyMonths: 4,
+    minDistM: 1500,
+    maxDistM: 6000,
+    directChance: 0.45,
+    rerChance: 0.2,
+    reward: { link: [20_000, 8], tram: [80_000, 25], metro: [250_000, 80], rer: 400_000 },
+  },
   free: { unlockShare: 0.75, compensation: 0.3, demandBoost: 1.25, monthsToWin: 12 },
 };

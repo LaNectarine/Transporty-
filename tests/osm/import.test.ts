@@ -135,6 +135,18 @@ describe('import OpenStreetMap', () => {
     expect(city.labels).toEqual([{ name: 'Les Tests', x: expect.closeTo(150, 0), y: expect.closeTo(250, 0) }]);
   });
 
+  it('place les lieux connus, sauf ceux hors de la carte', () => {
+    expect(city.places).toBeUndefined();
+    const c = buildCity([elements], {
+      ...OPTS,
+      places: [{ name: 'La Gare', ...at(100, 250), kind: 'gare' }, { name: 'Trop loin', ...at(0, 9000), kind: 'stade' }],
+    });
+    expect(c.places).toHaveLength(1);
+    expect(c.places![0]).toMatchObject({ name: 'La Gare', kind: 'gare' });
+    expect(c.places![0].x).toBeCloseTo(250, 0);
+    expect(c.places![0].y).toBeCloseTo(100, 0);
+  });
+
   describe('réseau réel', () => {
     const transit = { name: 'TaM', network: /\btam\b/i };
     const member = (ref: number, pts: [number, number][], role = '') => ({

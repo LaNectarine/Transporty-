@@ -36,6 +36,26 @@ function isState(s: unknown): s is GameState {
     Array.isArray(st.unlocked) &&
     st.unlocked.every((m) => MODES.includes(m)) &&
     Array.isArray(st.milestonesReached) &&
+    (st.requests === undefined ||
+      (!!st.requests &&
+        Number.isInteger(st.requests.done) &&
+        Number.isInteger(st.requests.nextId) &&
+        Number.isInteger(st.requests.nextAt) &&
+        Number.isInteger(st.requests.seed) &&
+        Array.isArray(st.requests.active) &&
+        st.requests.active.every(
+          (q) =>
+            !!q &&
+            Number.isInteger(q.id) &&
+            ['link', 'direct', 'rer'].includes(q.kind) &&
+            Number.isFinite(q.reward) &&
+            !!q.b &&
+            typeof q.b.name === 'string' &&
+            Number.isFinite(q.b.x) &&
+            Number.isFinite(q.b.y) &&
+            (q.kind === 'rer' || (!!q.a && typeof q.a.name === 'string' && Number.isFinite(q.a.x) && Number.isFinite(q.a.y))) &&
+            (q.kind !== 'direct' || MODES.includes(q.mode!)),
+        ))) &&
     (st.free === undefined ||
       (!!st.free &&
         typeof st.free.offered === 'boolean' &&
