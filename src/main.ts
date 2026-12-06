@@ -3,6 +3,7 @@ import { loadCity } from './city/load';
 import type { CityData } from './city/types';
 import { createLinesView } from './render/linesView';
 import { confetti } from './ui/confetti';
+import { createTransitLegend } from './ui/transitLegend';
 import { createPhotoMode } from './ui/photoMode';
 import { createDuelPanel, roundValue } from './ui/duelPanel';
 import { showEnding } from './ui/ending';
@@ -52,6 +53,9 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
   const lines = createLinesView(view, game);
   const overlays = createOverlays(view, city, game);
   const transit = city.transit?.length ? createTransitView(view, city) : null;
+  const legend = transit
+    ? createTransitLegend(ui, city.transit!, city.transitName ?? 'Réseau réel', (i) => transit.highlight(i))
+    : null;
   const hud = createHud(ui, game);
   if (city.transit?.length) createDuelPanel(ui, ui.querySelector<HTMLElement>('.hud')!, game, city.transitName ?? 'vraie ville');
 
@@ -87,7 +91,10 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
     transit: transit
       ? {
           label: `${city.transit!.some((l) => l.mode === 'bus') ? 'Réseau' : 'Tram'} ${city.transitName ?? 'réel'}`,
-          toggle: () => transit.set(!transit.visible()),
+          toggle: () => {
+            transit.set(!transit.visible());
+            legend?.show(transit.visible());
+          },
           on: () => transit.visible(),
         }
       : undefined,
