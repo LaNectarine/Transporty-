@@ -26,6 +26,7 @@ export function createRideMode(
   const board = (lineId: number, index = 0) => {
     const line = game.state.lines.find((l) => l.id === lineId);
     if (!line || lines.vehicleCount(lineId) === 0) return;
+    if (!seat) game.note('rides');
     seat = { lineId, index: index % lines.vehicleCount(lineId) };
     const here = seat;
     view.rig.follow(() => lines.vehiclePose(here.lineId, here.index), () => seat === here && closeBar());

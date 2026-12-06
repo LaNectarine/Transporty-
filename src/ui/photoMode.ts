@@ -11,7 +11,7 @@ export function createPhotoMode(
   ui: HTMLElement,
   buttons: HTMLElement,
   view: View,
-  opts: { caption(): string; pause(): () => void },
+  opts: { caption(): string; pause(): () => void; onShot?(): void },
 ): { time(): number | null; active(): boolean } {
   let time: number | null = null;
   let resume: (() => void) | null = null;
@@ -59,6 +59,7 @@ export function createPhotoMode(
     veil.appendChild(card);
     veil.addEventListener('click', (e) => e.target === veil && veil.remove());
     ui.appendChild(veil);
+    opts.onShot?.();
   };
 
   const enter = () => {

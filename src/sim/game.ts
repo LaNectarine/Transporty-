@@ -1,6 +1,7 @@
 import type { CityData, Pt } from '../city/types';
 import { BALANCE } from './balance';
 import { buildCost, extendCost, monthlyBalance, refund } from './economy';
+import { newlyEarned, newTally, type Achievement, type Tally } from './achievements';
 import { duel, forgetRival, type Round, type RoundId } from './duel';
 import { eventActive, newEventsState, scheduleEvent, servesEvent, type CityEvent, type EventsState } from './events';
 import { growCity, grownPop, type Growth } from './growth';
@@ -35,6 +36,9 @@ export interface GameState {
   events: EventsState;
   /** habitants gagnés par cellule grâce au réseau */
   growth: Growth;
+  /** identifiants des succès obtenus, et petits compteurs qui les nourrissent */
+  achievements: string[];
+  tally: Tally;
 }
 
 export type GameEvent =
@@ -51,6 +55,7 @@ export type GameEvent =
   | { type: 'event-served'; event: CityEvent }
   | { type: 'event-end'; event: CityEvent }
   | { type: 'growth'; added: number }
+  | { type: 'achievement'; achievement: Achievement }
   | { type: 'completed' }
   | { type: 'changed' };
 
@@ -93,6 +98,8 @@ export function newGameState(cityId: string, cityVersion = ''): GameState {
     duel: [],
     events: newEventsState(),
     growth: {},
+    achievements: [],
+    tally: newTally(),
   };
 }
 
@@ -128,9 +135,13 @@ export class Game {
     this.state.duel ??= [];
     this.state.events ??= newEventsState();
     this.state.growth ??= {};
+    this.state.achievements ??= [];
+    this.state.tally = { ...newTally(), ...this.state.tally };
     this.city = { ...city, grid: { ...city.grid, pop: grownPop(city.grid.pop, this.state.growth) } };
     this.router = createRouter(city);
     this.stats = this.compute(this.state.lines);
+    // une partie reprise : ce qui est déjà accompli est tamponné sans bruit
+    this.checkAchievements();
   }
 
   on(cb: (e: GameEvent) => void): () => void {
@@ -152,8 +163,35 @@ export class Game {
     const ev = this.state.events.current;
     if (!eventActive(ev, this.state.month) || ev.paid || !servesEvent(this.state.lines, ev)) return;
     ev.paid = true;
+    this.state.tally.eventsServed += 1;
     this.state.money += ev.reward;
     this.emit({ type: 'event-served', event: ev });
+  }
+
+  private basePop = 0;
+
+  /** Tamponne dans le carnet les succès que la partie vient de remplir. */
+  private checkAchievements(): void {
+    const s = this.state;
+    this.basePop ||= this.baseCity.grid.pop.reduce((a, b) => a + b, 0);
+    const earned = newlyEarned(
+      {
+        city: this.city, basePop: this.basePop, lines: s.lines, stats: this.stats, money: s.money,
+        requestsDone: s.requests.done, duelBadges: s.duel.length, free: s.free, tally: s.tally,
+      },
+      s.achievements,
+    );
+    for (const achievement of earned) {
+      s.achievements.push(achievement.id);
+      this.emit({ type: 'achievement', achievement });
+    }
+  }
+
+  /** Note une action du joueur qui compte pour le carnet (monter à bord, prendre une photo). */
+  note(kind: 'rides' | 'photos'): void {
+    this.state.tally[kind] += 1;
+    this.checkAchievements();
+    this.emit({ type: 'changed' });
   }
 
   private networkChanged(): void {
@@ -174,6 +212,7 @@ export class Game {
       this.state.money += BALANCE.duel.bonus;
       this.emit({ type: 'duel-won', round, all: this.state.duel.length === 4 });
     }
+    this.checkAchievements();
     this.emit({ type: 'changed' });
   }
 
@@ -300,6 +339,7 @@ export class Game {
         this.emit({ type: 'completed' });
       }
     }
+    this.checkAchievements();
     if (s.money < 0) {
       let worst: { id: number; net: number } | null = null;
       for (const [id, st] of this.stats.perLine) {
@@ -515,6 +555,8 @@ export class Game {
     const clean = name.replace(/\s+/g, ' ').trim().slice(0, 24).trim();
     if (!line || !clean) return { ok: false, reason: 'invalid' };
     line.name = clean;
+    this.state.tally.renamed += 1;
+    this.checkAchievements();
     this.emit({ type: 'changed' });
     return { ok: true, lineId };
   }
@@ -524,6 +566,7 @@ export class Game {
     const line = this.state.lines.find((l) => l.id === lineId);
     if (!line || !/^#[0-9a-f]{6}$/i.test(color)) return { ok: false, reason: 'invalid' };
     line.color = color.toLowerCase();
+    this.checkAchievements();
     this.emit({ type: 'changed' });
     return { ok: true, lineId };
   }

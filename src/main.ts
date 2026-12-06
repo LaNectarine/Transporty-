@@ -7,6 +7,7 @@ import { createTransitLegend } from './ui/transitLegend';
 import { makeVoice } from './sim/voices';
 import { createVoices } from './ui/voices';
 import { createRideMode } from './ui/rideMode';
+import { createAchievementsPanel } from './ui/achievementsPanel';
 import { createPhotoMode } from './ui/photoMode';
 import { createDuelPanel, roundValue } from './ui/duelPanel';
 import { showEnding } from './ui/ending';
@@ -67,6 +68,7 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
     ? createTransitLegend(ui, city.transit!, city.transitName ?? 'Réseau réel', (i) => transit.highlight(i))
     : null;
   const hud = createHud(ui, game);
+  createAchievementsPanel(ui, ui.querySelector<HTMLElement>('.hud')!, game);
   if (city.transit?.length) createDuelPanel(ui, ui.querySelector<HTMLElement>('.hud')!, game, city.transitName ?? 'vraie ville');
 
   const ride = createRideMode(ui, view, lines, game);
@@ -142,6 +144,7 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
   prefButton('voices', '💬', 'Paroles d’habitants');
   const photo = createPhotoMode(ui, prefBox, view, {
     caption: () => `${city.name} · ${dateLabel(game.state.month)} · Transporty`,
+    onShot: () => game.note('photos'),
     pause: () => {
       // toutes les lignes à pleine couleur sur la photo
       panel.select(null);
@@ -213,6 +216,9 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
     } else if (e.type === 'growth') {
       grownThisYear += e.added;
       showGrowth();
+    } else if (e.type === 'achievement') {
+      sound.play('reward');
+      toasts.show(`${e.achievement.icon} Succès : ${e.achievement.title}`, e.achievement.text, 6);
     } else if (e.type === 'duel-won') {
       sound.play(e.all ? 'finale' : 'unlock');
       confetti(ui, e.all ? 110 : 50);
