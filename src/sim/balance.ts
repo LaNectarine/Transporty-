@@ -46,6 +46,8 @@ export interface Balance {
   /** remplissage moyen d'un véhicule sur un aller-retour, en parts de sa capacité */
   turnover: number;
   offMapLinkDistM: number;
+  /** une station de métro posée à moins de cette distance d'un lieu connu s'y aimante */
+  metroMagnetM: number;
   /** part des habitants d'une gare hors carte qui prennent réellement le RER */
   offMapPopShare: number;
   modes: Record<Mode, ModeBalance>;
@@ -114,6 +116,7 @@ export const BALANCE: Balance = {
   serviceHoursPerMonth: 450,
   turnover: 0.3,
   offMapLinkDistM: 300,
+  metroMagnetM: 220,
   offMapPopShare: 0.4,
   modes: {
     bus: { radius: 350, capacity: 60, speedKmh: 18, speedFactor: 1.0, costKm: 8_000, costStop: 2_000, costVehicle: 25_000, upkeepVehicle: 2_500, upkeepKm: 100, maxVehicles: 8, appeal: 1, unlockRiders: 0 },

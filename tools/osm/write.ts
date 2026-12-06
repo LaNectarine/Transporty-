@@ -29,6 +29,17 @@ const CITIES: Record<string, Config> = {
       { name: 'Hôtel de Ville', lat: 43.599, lon: 3.897, kind: 'mairie' },
       { name: 'Parc Montcalm', lat: 43.599, lon: 3.856, kind: 'loisirs' },
       { name: 'Promenade du Peyrou', lat: 43.6113, lon: 3.8706, kind: 'loisirs' },
+      // placés d'après l'arrêt TaM du même nom
+      { name: 'Polygone · Antigone', lat: 43.6086, lon: 3.8867, kind: 'commerce' },
+      { name: 'Place de l’Europe', lat: 43.6073, lon: 3.8939, kind: 'loisirs' },
+      { name: 'Port Marianne', lat: 43.6016, lon: 3.8998, kind: 'loisirs' },
+      { name: 'Hôpital Saint-Éloi', lat: 43.627, lon: 3.8657, kind: 'hopital' },
+      { name: 'Stade Yves-du-Manoir', lat: 43.5951, lon: 3.8499, kind: 'stade' },
+      { name: 'Stade Philippidès', lat: 43.6189, lon: 3.8695, kind: 'stade' },
+      { name: 'Domaine d’O', lat: 43.6319, lon: 3.8424, kind: 'culture' },
+      { name: 'Jardin des Plantes', lat: 43.6148, lon: 3.8738, kind: 'loisirs' },
+      { name: 'Les Arceaux', lat: 43.6099, lon: 3.8625, kind: 'loisirs' },
+      { name: 'Mosson', lat: 43.6161, lon: 3.8196, kind: 'commerce' },
     ],
     transit: { name: 'TaM', network: /\btam\b/i },
     offMap: {

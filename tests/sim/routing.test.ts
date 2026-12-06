@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BALANCE } from '../../src/sim/balance';
 import { createRouter } from '../../src/sim/routing';
 import { generateMontpellier } from '../../tools/placeholder/generate';
 import { toyCity } from './helpers';
@@ -66,5 +67,20 @@ describe('tracé des lignes', () => {
     const r = createRouter(mtp).route('rer', [{ x: a.x, y: a.y }, { x: b.x, y: b.y }]);
     expect(r).not.toBeNull();
     expect(r!.lengthM).toBeGreaterThan(12000);
+  });
+});
+
+describe('aimant du métro', () => {
+  const withPlaces = createRouter({ ...city, places: [{ name: 'Gare', x: 500, y: 0, kind: 'gare' }, { name: 'Stade', x: 800, y: 0, kind: 'stade' }] });
+
+  it('une station posée près d’un lieu connu se place exactement dessus', () => {
+    expect(withPlaces.snap('metro', [560, 90])).toEqual({ x: 500, y: 0 });
+    expect(withPlaces.snap('metro', [700, 0])).toEqual({ x: 800, y: 0 });
+  });
+
+  it('plus loin, la station reste là où on la pose, et les autres modes ne sont pas concernés', () => {
+    const far: [number, number] = [500, BALANCE.metroMagnetM + 30];
+    expect(withPlaces.snap('metro', far)).toEqual({ x: far[0], y: far[1] });
+    expect(withPlaces.snap('bus', [520, 10])).not.toEqual({ x: 500, y: 0 });
   });
 });

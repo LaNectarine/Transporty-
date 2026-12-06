@@ -1,5 +1,6 @@
 import type { CityData, Pt, RoadClass } from '../city/types';
 import { buildNavGraph, type EdgeFilter } from './graph';
+import { BALANCE } from './balance';
 import type { Mode, Stop } from './types';
 
 /** Distance maximale d'aimantation d'un arrêt à une rue ou une voie, en mètres. */
@@ -42,7 +43,19 @@ export function createRouter(city: CityData): Router {
   return {
     snap(mode, p) {
       if (!inBounds(p)) return null;
-      if (mode === 'metro') return { x: p[0], y: p[1] };
+      if (mode === 'metro') {
+        // le métro se pose où l'on veut, mais il s'aimante sur les lieux importants tout proches
+        let best: Stop | null = null;
+        let bestD = BALANCE.metroMagnetM;
+        for (const place of city.places ?? []) {
+          const d = Math.hypot(place.x - p[0], place.y - p[1]);
+          if (d <= bestD) {
+            bestD = d;
+            best = { x: place.x, y: place.y };
+          }
+        }
+        return best ?? { x: p[0], y: p[1] };
+      }
       const { graph, filter } = network(mode);
       const hit = graph.nearest(p, SNAP_DIST, filter);
       return hit ? { x: hit.pt[0], y: hit.pt[1] } : null;

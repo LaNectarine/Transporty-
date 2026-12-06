@@ -31,7 +31,7 @@ const MODE_LABEL: Record<Mode, string> = { bus: 'Bus', tram: 'Tram', metro: 'Mé
 const SNAP_HELP: Record<Mode, string> = {
   bus: "Posez l'arrêt plus près d'une rue.",
   tram: "Le tram ne passe que par les rues principales : posez l'arrêt plus près de l'une d'elles.",
-  metro: 'Posez la station dans la ville.',
+  metro: 'Posez la station dans la ville : elle s’aimante sur les lieux importants.',
   rer: 'Le RER suit les voies ferrées existantes : posez la gare plus près des voies.',
 };
 const REASONS: Record<Exclude<ActionResult, { ok: true }>['reason'], string> = {
@@ -102,6 +102,7 @@ export function createBuildTool(view: View, game: Game, lines: LinesView, ui: Bu
     hover = null;
     hoverPath = null;
     view.canvas.style.cursor = '';
+    view.highlightPlace(null);
     redraw();
     ui.hint(null);
     ui.onStateChange();
@@ -136,7 +137,11 @@ export function createBuildTool(view: View, game: Game, lines: LinesView, ui: Bu
 
   const snapAt = (e: PointerEvent | MouseEvent): Stop | null => {
     const p = groundPoint(view, e.clientX, e.clientY);
-    return p && mode ? game.router.snap(mode, p) : null;
+    const stop = p && mode ? game.router.snap(mode, p) : null;
+    // la station de métro aimantée sur un lieu : son repère ressort
+    const at = mode === 'metro' && stop ? (view.city.places ?? []).findIndex((k) => k.x === stop.x && k.y === stop.y) : -1;
+    view.highlightPlace(at >= 0 ? at : null);
+    return stop;
   };
 
   view.canvas.addEventListener('pointermove', (e) => {

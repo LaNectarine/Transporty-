@@ -51,6 +51,78 @@ html, body, #app {
   white-space: nowrap;
 }
 
+.places {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.places span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.places i {
+  order: 2;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-bottom: 5px;
+  font-style: normal;
+  font-size: 12px;
+  transition: scale 0.18s;
+  transform-origin: 50% 120%;
+  isolation: isolate;
+}
+
+.places i::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 50% 50% 50% 3px;
+  rotate: -45deg;
+  background: #fffaf2;
+  box-shadow: 0 2px 6px rgba(90, 60, 40, 0.28), inset 0 0 0 1.5px rgba(232, 148, 122, 0.75);
+}
+
+.places b {
+  order: 1;
+  display: none;
+  padding: 2px 7px;
+  border-radius: 8px;
+  background: rgba(255, 250, 242, 0.88);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.places.named b,
+.places span.strong b {
+  display: block;
+}
+
+.places span.strong {
+  z-index: 1;
+}
+
+.places span.strong i {
+  scale: 1.35;
+}
+
+.places span.strong i::before {
+  box-shadow: 0 3px 10px rgba(90, 60, 40, 0.35), inset 0 0 0 2.5px var(--mint);
+}
+
 button {
   font: inherit;
   color: inherit;

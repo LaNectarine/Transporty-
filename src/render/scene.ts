@@ -21,6 +21,8 @@ export interface View {
   setRise(rise: ArrayLike<number>): void;
   /** Arrête le rendu et retire la carte de la page (pour changer de ville). */
   dispose(): void;
+  /** Fait ressortir le repère d'un lieu (celui où une station s'aimante), ou aucun. */
+  highlightPlace(index: number | null): void;
 }
 
 const SKY = {
@@ -35,6 +37,16 @@ const SKY = {
   nightBack: new THREE.Color(0x2c3354),
   duskBack: new THREE.Color(0xf3b48c),
 };
+
+const PLACE_ICON: Record<string, string> = {
+  gare: '🚉', centre: '⭐', hopital: '🏥', campus: '🎓', stade: '🏟️', commerce: '🛍️', loisirs: '🌳', culture: '🎭', mairie: '🏛️',
+};
+function placeIcon(p: { name: string; kind: string }): string {
+  if (/maritime|port\b/i.test(p.name) && p.kind === 'gare') return '⛴️';
+  if (/a[ée]ro/i.test(p.name)) return '✈️';
+  if (/plage|baie/i.test(p.name)) return '🏖️';
+  return PLACE_ICON[p.kind] ?? '📍';
+}
 
 export function createView(container: HTMLElement, city: CityData): View {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -77,6 +89,23 @@ export function createView(container: HTMLElement, city: CityData): View {
     labelLayer.appendChild(el);
     return { el, pos: toWorld([l.x, l.y] as Pt, 0) };
   });
+
+  // repères des lieux importants : une pastille toujours visible, le nom quand on s'approche
+  const placeLayer = document.createElement('div');
+  placeLayer.className = 'places';
+  container.appendChild(placeLayer);
+  const places = (city.places ?? []).map((p) => {
+    const el = document.createElement('span');
+    el.dataset.place = p.name;
+    const icon = document.createElement('i');
+    icon.textContent = placeIcon(p);
+    const name = document.createElement('b');
+    name.textContent = p.name;
+    el.append(icon, name);
+    placeLayer.appendChild(el);
+    return { el, pos: toWorld([p.x, p.y] as Pt, 0) };
+  });
+  let strongPlace: number | null = null;
 
   const resize = () => {
     const w = container.clientWidth;
@@ -132,6 +161,20 @@ export function createView(container: HTMLElement, city: CityData): View {
         }
       }
     }
+    {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      placeLayer.classList.toggle('named', d < 5200);
+      for (const p of places) {
+        projected.copy(p.pos).project(rig.camera);
+        const visible = projected.z < 1 && Math.abs(projected.x) < 1.05 && Math.abs(projected.y) < 1.05;
+        p.el.style.display = visible ? '' : 'none';
+        if (visible) {
+          p.el.style.transform =
+            `translate(-50%, -100%) translate(${((projected.x + 1) / 2) * w}px, ${((1 - projected.y) / 2) * h}px)`;
+        }
+      }
+    }
     if (!disposed) requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
@@ -143,6 +186,12 @@ export function createView(container: HTMLElement, city: CityData): View {
     rig,
     city,
     onFrame: (cb) => void callbacks.push(cb),
+    highlightPlace(index) {
+      if (index === strongPlace) return;
+      if (strongPlace !== null) places[strongPlace]?.el.classList.remove('strong');
+      strongPlace = index;
+      if (index !== null) places[index]?.el.classList.add('strong');
+    },
     dispose() {
       disposed = true;
       window.removeEventListener('resize', resize);
@@ -155,6 +204,7 @@ export function createView(container: HTMLElement, city: CityData): View {
       renderer.forceContextLoss();
       canvas.remove();
       labelLayer.remove();
+      placeLayer.remove();
     },
     setRise: (rise) => raiseBuildings(mesh.buildings, rise),
     capture() {
