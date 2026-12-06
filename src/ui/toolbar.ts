@@ -17,6 +17,8 @@ export function createToolbar(
   game: Game,
   opts: { onMode(mode: Mode): void; activeMode(): Mode | null; onOverlay(o: Overlay): void;
     overlay(): Overlay;
+    /** outil des parkings relais */
+    parking: { toggle(): void; on(): boolean };
     /** calque du réseau réel, absent quand la ville n'en a pas */
     transit?: { label: string; toggle(): void; on(): boolean };
   },
@@ -38,6 +40,15 @@ export function createToolbar(
     modes.appendChild(button);
     modeButtons.set(mode, { button, sub, gauge });
   }
+  const park = el('button', 'mode', '', { 'data-tool': 'parking' });
+  park.appendChild(el('span', 'icon', '🅿️'));
+  const parkText = el('span', 'text');
+  parkText.appendChild(el('b', '', 'P+R'));
+  const parkSub = el('small');
+  parkText.appendChild(parkSub);
+  park.appendChild(parkText);
+  park.addEventListener('click', () => opts.parking.toggle());
+  modes.appendChild(park);
   bar.appendChild(modes);
 
   const layers = el('div', 'layers');
@@ -71,6 +82,12 @@ export function createToolbar(
       sub.textContent = unlocked ? 'Nouvelle ligne' : `🔒 ${int(need)} voy./mois`;
       gauge.style.width = unlocked ? '0' : `${Math.min(100, (game.stats.totalRiders / need) * 100)}%`;
     }
+    const parkOpen = game.parkingsUnlocked();
+    park.classList.toggle('locked', !parkOpen);
+    park.classList.toggle('on', opts.parking.on());
+    park.disabled = !parkOpen;
+    park.title = parkOpen ? 'Un parking à l’entrée de la ville : les automobilistes finissent le trajet sur vos lignes.' : 'Débloqué avec votre deuxième mode de transport.';
+    parkSub.textContent = parkOpen ? `Parking relais · ${game.state.parkings?.length ?? 0}/${BALANCE.parking.max}` : '🔒 2ᵉ mode';
     layerButtons.forEach((b) => b.classList.toggle('on', b.dataset.overlay === opts.overlay()));
     transitButton?.classList.toggle('on', opts.transit!.on());
   };

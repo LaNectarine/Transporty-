@@ -23,6 +23,8 @@ export interface View {
   dispose(): void;
   /** Fait ressortir le repère d'un lieu (celui où une station s'aimante), ou aucun. */
   highlightPlace(index: number | null): void;
+  /** Les repères des parkings relais ; `ghost` et `bad` servent à l'aperçu de l'outil. */
+  setParkings(list: readonly { x: number; y: number; state: 'on' | 'idle' | 'ghost' | 'bad' }[]): void;
 }
 
 const SKY = {
@@ -39,12 +41,13 @@ const SKY = {
 };
 
 const PLACE_ICON: Record<string, string> = {
-  gare: '🚉', centre: '⭐', hopital: '🏥', campus: '🎓', stade: '🏟️', commerce: '🛍️', loisirs: '🌳', culture: '🎭', mairie: '🏛️',
+  gare: '🚉', centre: '⭐', hopital: '🏥', campus: '🎓', stade: '🏟️', commerce: '🛍️', loisirs: '🌳', culture: '🎭', mairie: '🏛️', ecole: '🏫',
 };
 function placeIcon(p: { name: string; kind: string }): string {
   if (/maritime|port\b/i.test(p.name) && p.kind === 'gare') return '⛴️';
   if (/a[ée]ro/i.test(p.name)) return '✈️';
   if (/plage|baie/i.test(p.name)) return '🏖️';
+  if (/aquarium/i.test(p.name)) return '🐠';
   return PLACE_ICON[p.kind] ?? '📍';
 }
 
@@ -97,15 +100,18 @@ export function createView(container: HTMLElement, city: CityData): View {
   const places = (city.places ?? []).map((p) => {
     const el = document.createElement('span');
     el.dataset.place = p.name;
+    // collèges et lycées, nombreux : visibles seulement de près
+    if (p.kind === 'ecole') el.className = 'minor';
     const icon = document.createElement('i');
     icon.textContent = placeIcon(p);
     const name = document.createElement('b');
     name.textContent = p.name;
     el.append(icon, name);
     placeLayer.appendChild(el);
-    return { el, pos: toWorld([p.x, p.y] as Pt, 0) };
+    return { el, pos: toWorld([p.x, p.y] as Pt, 0), minor: p.kind === 'ecole' };
   });
   let strongPlace: number | null = null;
+  let parks: { el: HTMLElement; pos: THREE.Vector3 }[] = [];
 
   const resize = () => {
     const w = container.clientWidth;
@@ -167,6 +173,20 @@ export function createView(container: HTMLElement, city: CityData): View {
       placeLayer.classList.toggle('named', d < 5200);
       for (const p of places) {
         projected.copy(p.pos).project(rig.camera);
+        const shown = !p.minor || d < 5200 || places[strongPlace ?? -1] === p;
+        const visible = shown && projected.z < 1 && Math.abs(projected.x) < 1.05 && Math.abs(projected.y) < 1.05;
+        p.el.style.display = visible ? '' : 'none';
+        if (visible) {
+          p.el.style.transform =
+            `translate(-50%, -100%) translate(${((projected.x + 1) / 2) * w}px, ${((1 - projected.y) / 2) * h}px)`;
+        }
+      }
+    }
+    {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      for (const p of parks) {
+        projected.copy(p.pos).project(rig.camera);
         const visible = projected.z < 1 && Math.abs(projected.x) < 1.05 && Math.abs(projected.y) < 1.05;
         p.el.style.display = visible ? '' : 'none';
         if (visible) {
@@ -186,6 +206,21 @@ export function createView(container: HTMLElement, city: CityData): View {
     rig,
     city,
     onFrame: (cb) => void callbacks.push(cb),
+    setParkings(list) {
+      for (const p of parks) p.el.remove();
+      parks = list.map((k) => {
+        const el = document.createElement('span');
+        el.className = `park ${k.state}`;
+        el.style.display = 'none';
+        const icon = document.createElement('i');
+        icon.textContent = 'P';
+        const name = document.createElement('b');
+        name.textContent = k.state === 'idle' ? 'Parking relais · sans arrêt' : 'Parking relais';
+        el.append(icon, name);
+        placeLayer.appendChild(el);
+        return { el, pos: toWorld([k.x, k.y] as Pt, 0) };
+      });
+    },
     highlightPlace(index) {
       if (index === strongPlace) return;
       if (strongPlace !== null) places[strongPlace]?.el.classList.remove('strong');

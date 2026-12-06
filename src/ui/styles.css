@@ -1686,3 +1686,37 @@ div.goal {
 .bar.full i {
   background: var(--mint);
 }
+
+.places span.minor i {
+  scale: 0.82;
+}
+
+/* parkings relais : un panneau bleu au bord de la ville */
+.places span.park i {
+  color: #fff;
+  font-weight: 800;
+  font-size: 13px;
+}
+
+.places span.park i::before {
+  border-radius: 7px 7px 7px 2px;
+  background: #4f86c6;
+  box-shadow: 0 2px 6px rgba(40, 60, 90, 0.35), inset 0 0 0 1.5px #fff;
+}
+
+.places span.park.idle i::before {
+  background: #9aa7b5;
+}
+
+.places span.park.ghost {
+  opacity: 0.7;
+}
+
+.places span.park.bad i::before {
+  background: #d9776a;
+}
+
+.places span.park.bad b,
+.places span.park.ghost b {
+  display: none;
+}

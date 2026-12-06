@@ -100,6 +100,11 @@ export function activityHubs(city: CityData): RequestPoint[] {
   return hubs;
 }
 
+/** Les pôles tels qu'on les tire au sort : collèges et lycées, nombreux, pèsent trois fois moins que les grands lieux. */
+function weightedHubs(city: CityData): RequestPoint[] {
+  return activityHubs(city).flatMap((h) => (h.kind === 'ecole' ? [h] : [h, h, h]));
+}
+
 /** Habitants dans un rayon de `BALANCE.requests.serveRadiusM` autour d'un point, et part déjà desservie. */
 export function residentsAround(city: CityData, lines: Line[], p: { x: number; y: number }): { pop: number; served: number } {
   const g = city.grid;
@@ -236,7 +241,7 @@ export function generateRequest(
 
   // un quartier qui veut rejoindre un pôle d'activité
   const towardsHub = () => {
-    const hubs = activityHubs(city);
+    const hubs = weightedHubs(city);
     if (quartiers.length === 0 || hubs.length === 0) return null;
     const heavy = unlocked.filter((m) => m === 'tram' || m === 'metro');
     const { minDistM, maxDistM } = BALANCE.requests;
@@ -259,7 +264,7 @@ export function generateRequest(
 
   // un défi de trajet : le même genre de liaison, mais montre en main
   const againstTheClock = () => {
-    const hubs = activityHubs(city);
+    const hubs = weightedHubs(city);
     if (quartiers.length === 0 || hubs.length === 0) return null;
     const best: Mode = unlocked.includes('metro') ? 'metro' : unlocked.includes('tram') ? 'tram' : 'bus';
     const { minDistM, maxDistM } = BALANCE.requests;

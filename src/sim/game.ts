@@ -41,6 +41,8 @@ export interface GameState {
   /** identifiants des succès obtenus, et petits compteurs qui les nourrissent */
   achievements: string[];
   tally: Tally;
+  /** parkings relais posés à l'entrée de la ville */
+  parkings?: Stop[];
 }
 
 export type GameEvent =
@@ -65,6 +67,11 @@ export type GameEvent =
 export type ActionResult =
   | { ok: true; lineId?: number }
   | { ok: false; reason: 'funds' | 'locked' | 'invalid' | 'no-route' | 'full'; lineId?: undefined };
+
+/** Où un parking relais peut se poser, ou pourquoi il ne le peut pas. */
+export type ParkingSpot =
+  | { ok: true; stop: Stop }
+  | { ok: false; reason: 'locked' | 'road' | 'edge' | 'near' | 'full' };
 
 /** Distance minimale entre deux arrêts consécutifs, en mètres. */
 const MIN_STOP_GAP = 30;
@@ -159,7 +166,7 @@ export class Game {
 
   private compute(lines: Line[]): NetworkStats {
     const ev = this.state.events.current;
-    return computeStats(this.city, lines, this.state.free.on, eventActive(ev, this.state.month) ? ev.place : null);
+    return computeStats(this.city, lines, this.state.free.on, eventActive(ev, this.state.month) ? ev.place : null, this.state.parkings ?? []);
   }
 
   /** Verse la prime de l'événement en cours dès que son lieu est desservi. */
@@ -181,7 +188,7 @@ export class Game {
     const earned = newlyEarned(
       {
         city: this.city, basePop: this.basePop, lines: s.lines, stats: this.stats, money: s.money,
-        requestsDone: s.requests.done, storiesDone: s.requests.stories?.length ?? 0, timedDone: s.requests.timed ?? 0, duelBadges: s.duel.length, duelRounds: duel(this.city, []).length, free: s.free, tally: s.tally,
+        requestsDone: s.requests.done, storiesDone: s.requests.stories?.length ?? 0, timedDone: s.requests.timed ?? 0, duelBadges: s.duel.length, duelRounds: duel(this.city, []).length, parkings: s.parkings?.length ?? 0, free: s.free, tally: s.tally,
       },
       s.achievements,
     );
@@ -603,6 +610,46 @@ export class Game {
     line.vehicles = n;
     this.networkChanged();
     return { ok: true, lineId };
+  }
+
+  /** Les parkings relais arrivent avec le deuxième mode de transport. */
+  parkingsUnlocked(): boolean {
+    return this.state.unlocked.length >= 2;
+  }
+
+  /** L'emplacement de parking relais le plus proche du point : au bord d'une rue, à l'entrée de la ville. */
+  parkingSpot(p: Pt): ParkingSpot {
+    const rules = BALANCE.parking;
+    const parkings = this.state.parkings ?? [];
+    if (!this.parkingsUnlocked()) return { ok: false, reason: 'locked' };
+    if (parkings.length >= rules.max) return { ok: false, reason: 'full' };
+    const stop = this.router.snap('bus', p);
+    if (!stop) return { ok: false, reason: 'road' };
+    const b = this.city.bounds;
+    const edge = Math.min(stop.x - b.minX, b.maxX - stop.x, stop.y - b.minY, b.maxY - stop.y);
+    if (edge > rules.edgeM) return { ok: false, reason: 'edge' };
+    if (parkings.some((k) => Math.hypot(k.x - stop.x, k.y - stop.y) < rules.gapM)) return { ok: false, reason: 'near' };
+    return { ok: true, stop };
+  }
+
+  buildParking(p: Pt): ActionResult {
+    const spot = this.parkingSpot(p);
+    if (!spot.ok) return { ok: false, reason: spot.reason === 'locked' ? 'locked' : spot.reason === 'full' ? 'full' : 'invalid' };
+    if (!this.canPay(BALANCE.parking.cost)) return { ok: false, reason: 'funds' };
+    this.state.money -= BALANCE.parking.cost;
+    this.state.parkings = [...(this.state.parkings ?? []), spot.stop];
+    this.networkChanged();
+    return { ok: true };
+  }
+
+  /** Ferme un parking relais ; une part de son prix est rendue, comme pour une ligne. */
+  removeParking(index: number): ActionResult {
+    const parkings = this.state.parkings ?? [];
+    if (!parkings[index]) return { ok: false, reason: 'invalid' };
+    this.state.money += BALANCE.parking.cost * BALANCE.refundShare;
+    this.state.parkings = parkings.filter((_, i) => i !== index);
+    this.networkChanged();
+    return { ok: true };
   }
 
   /** Achète une amélioration pour une ligne : une fois, pour de bon. */

@@ -29,6 +29,7 @@ export function monthlyBalance(stats: NetworkStats): MonthlyBalance {
     revenue += s.revenue;
     upkeep += s.upkeep;
   }
+  upkeep += stats.parkingUpkeep ?? 0;
   const subsidy = BALANCE.subsidyMax * stats.servedShare;
   return { revenue, subsidy, upkeep, net: revenue + subsidy - upkeep };
 }

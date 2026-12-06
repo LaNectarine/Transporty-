@@ -18,6 +18,7 @@ try {
   await page.waitForFunction(() => !!window.__game);
   check((await text('#hud-money')).includes('500 000 €'), 'le budget de départ est de 500 000 €');
   check(await page.locator('[data-mode="tram"].locked').isVisible(), 'le tram est verrouillé au départ');
+  check(await page.locator('[data-tool="parking"].locked').isDisabled(), 'les parkings relais sont verrouillés au départ');
   await page.waitForTimeout(4000); // arrivée de la caméra
 
   await page.click('[data-mode="bus"]');

@@ -7,6 +7,8 @@ export interface OsmElement {
   tags?: Record<string, string>;
   lat?: number;
   lon?: number;
+  /** centre d'un tracé ou d'une relation, quand la requête le demande */
+  center?: { lat: number; lon: number };
   nodes?: number[];
   geometry?: ({ lat: number; lon: number } | null)[];
   members?: { type: string; role: string; ref?: number; lat?: number; lon?: number; geometry?: ({ lat: number; lon: number } | null)[] }[];
@@ -45,6 +47,21 @@ const NAMED_COLOURS: Record<string, string> = {
 /** Pour les lignes sans couleur connue. */
 const SPARE_COLOURS = ['#3fa7a0', '#c96f8f', '#7d8fd6', '#b0a13c', '#d07f5a', '#6aa3c2', '#a57fc9', '#74a86a'];
 
+/** « Lycée polyvalent privé Jean Mermoz » → « Lycée Jean Mermoz » ; les sections et annexes ne comptent pas. */
+export function schoolName(raw: string): string {
+  if (/^section|segpa/i.test(raw) && !/^(lycée|collège)/i.test(raw)) return '';
+  const m = /(lyc[ée]e|coll[èe]g[ei])\s+(.*)$/i.exec(raw);
+  if (!m) return '';
+  const rest = m[2]
+    .replace(/(?<![\wà-ÿ])(g[ée]n[ée]ral|et|technologique|polyvalent|professionnel|priv[ée]|agricole|public|SEGPA)(?![\wà-ÿ])/gi, ' ')
+    .replace(/\(.*?\)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^(d[eu]s?|la|les?) /i, (w) => w.toLowerCase());
+  const tidy = rest === rest.toUpperCase() && rest.length > 3 ? rest[0] + rest.slice(1).toLowerCase() : rest;
+  return tidy ? `${/^l/i.test(m[1]) ? 'Lycée' : 'Collège'} ${tidy}` : '';
+}
+
 /** Taille des cases (m) qui servent à reconnaître la mer. */
 const SEA_CELL = 6;
 /** Taille des cases (m) où les navettes naviguent : un multiple de SEA_CELL. */
@@ -55,8 +72,8 @@ const SEA_NAV_CELL = 60;
  * La carte est découpée en petites cases ; le trait fait barrage, chaque zone fermée est classée
  * mer ou terre selon le côté du trait qu'elle touche le plus, puis la mer est rendue en bandes.
  */
-function seaPolygons(coast: Pt[][], b: { minX: number; minY: number; maxX: number; maxY: number }): { polys: Pt[][]; nav?: SeaGrid } {
-  if (coast.length === 0) return { polys: [] };
+function seaPolygons(coast: Pt[][], b: { minX: number; minY: number; maxX: number; maxY: number }): { polys: Pt[][]; nav?: SeaGrid; ashore(p: Pt): Pt } {
+  if (coast.length === 0) return { polys: [], ashore: (p) => p };
   const cols = Math.ceil((b.maxX - b.minX) / SEA_CELL);
   const rows = Math.ceil((b.maxY - b.minY) / SEA_CELL);
   const zone = new Int32Array(cols * rows); // 0 = pas encore vu, -1 = trait de côte
@@ -161,7 +178,39 @@ function seaPolygons(coast: Pt[][], b: { minX: number; minY: number; maxX: numbe
     }
     mask.push(line);
   }
-  return { polys: out, nav: { cell: SEA_NAV_CELL, cols: navCols, rows: navRows, originX: b.minX, originY: b.minY, mask } };
+  // ramène sur la terre ferme un point tombé à l'eau (une plage, un quai) : la terre la plus proche, puis 40 m de plus
+  const ashore = (p: Pt): Pt => {
+    const k = at(p[0], p[1]);
+    if (k < 0 || !sea[k]) return p;
+    const c0 = k % cols;
+    const r0 = Math.floor(k / cols);
+    for (let ring = 1; ring < 80; ring++) {
+      let best: Pt | null = null;
+      let bestD = Infinity;
+      for (let dr = -ring; dr <= ring; dr++) {
+        for (let dc = -ring; dc <= ring; dc++) {
+          if (Math.max(Math.abs(dr), Math.abs(dc)) !== ring) continue;
+          const c = c0 + dc;
+          const r = r0 + dr;
+          if (c < 0 || r < 0 || c >= cols || r >= rows || sea[r * cols + c]) continue;
+          const d = Math.hypot(dc, dr);
+          if (d < bestD) {
+            bestD = d;
+            best = [dc, dr];
+          }
+        }
+      }
+      if (best) {
+        const reach = (bestD * SEA_CELL + 40) / bestD;
+        const q: Pt = [p[0] + best[0] * reach, p[1] + best[1] * reach];
+        const kq = at(q[0], q[1]);
+        // si les 40 m de plus retombent à l'eau (langue de terre étroite), on s'arrête au rivage
+        return kq >= 0 && !sea[kq] ? q : [p[0] + best[0] * SEA_CELL, p[1] + best[1] * SEA_CELL];
+      }
+    }
+    return p;
+  };
+  return { polys: out, ashore, nav: { cell: SEA_NAV_CELL, cols: navCols, rows: navRows, originX: b.minX, originY: b.minY, mask } };
 }
 
 const CELL = 250;
@@ -472,6 +521,7 @@ export function buildCity(sources: OsmElement[][], opts: ImportOptions): CityDat
   const rawBuildings: { poly: Pt[]; tags: Record<string, string> }[] = [];
   const tramTracks: Pt[][] = [];
   const coast: Pt[][] = [];
+  const rawSchools: { name: string; x: number; y: number }[] = [];
   const memberStops: OsmElement[] = [];
   const routes = new Map<string, { line: TransitLine; seen: Set<number> }>();
   /** Coupe un tracé aux bornes de la carte et l'allège. */
@@ -496,6 +546,14 @@ export function buildCity(sources: OsmElement[][], opts: ImportOptions): CityDat
 
   for (const e of elements) {
     const t = e.tags ?? {};
+    if (t.amenity === 'school' && t.name) {
+      const where = e.center ?? (e.lat !== undefined && e.lon !== undefined ? { lat: e.lat, lon: e.lon } : null);
+      if (where) {
+        const [x, y] = xy(where);
+        rawSchools.push({ name: t.name, x, y });
+        continue;
+      }
+    }
     if (e.type === 'node') {
       if (t.place && t.name && e.lat !== undefined && e.lon !== undefined) {
         const [x, y] = xy({ lat: e.lat, lon: e.lon });
@@ -653,10 +711,20 @@ export function buildCity(sources: OsmElement[][], opts: ImportOptions): CityDat
   const sea = seaPolygons(coast, bounds);
   const places = (opts.places ?? [])
     .map((p) => {
-      const [x, y] = xy(p);
+      const [x, y] = sea.ashore(xy(p));
       return { name: p.name, x: r1(x), y: r1(y), kind: p.kind };
     })
     .filter((p) => inBounds([p.x, p.y]));
+  // lycées et collèges : un seul repère par établissement (les annexes et sections voisines sont fondues), lycées d'abord
+  const schools = rawSchools
+    .map((s) => ({ ...s, name: schoolName(s.name) }))
+    .filter((s) => s.name && inBounds([s.x, s.y]))
+    .sort((a, b) => Number(/^Collège/.test(a.name)) - Number(/^Collège/.test(b.name)) || a.name.localeCompare(b.name, 'fr'));
+  for (const s of schools) {
+    if (places.some((p) => (p.kind === 'ecole' && Math.hypot(p.x - s.x, p.y - s.y) < 180) || p.name === s.name)) continue;
+    const [x, y] = sea.ashore([s.x, s.y]);
+    places.push({ name: s.name, x: r1(x), y: r1(y), kind: 'ecole' });
+  }
 
   return {
     id: opts.id,

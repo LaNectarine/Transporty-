@@ -59,6 +59,11 @@ export interface Balance {
   /** Duel avec le réseau réel : arrêts supposés tous les N mètres, quartier relié si un arrêt est à moins de R mètres, prime par manche gagnée. */
   duel: { stopGapM: Record<Mode, number>; districtRadiusM: number; bonus: number };
   /** Demandes des habitants. */
+  /**
+   * parkings relais, à l'entrée de la ville : chacun amène `pop` automobilistes aux lignes qui ont un arrêt
+   * à moins de `linkM` ; il se pose à moins de `edgeM` du bord de la carte, à `gapM` au moins d'un autre
+   */
+  parking: { cost: number; upkeep: number; pop: number; edgeM: number; linkM: number; gapM: number; max: number };
   /** améliorations de ligne : effets (multiplicateurs) et prix */
   upgrades: {
     /** voie rapide : prix [fixe, par km] selon le mode */
@@ -148,6 +153,7 @@ export const BALANCE: Balance = {
   growthRise: 2,
   voiceEveryMonths: 3,
   duel: { stopGapM: { bus: 350, boat: 2000, tram: 500, metro: 800, rer: 2000 }, districtRadiusM: 400, bonus: 50000 },
+  parking: { cost: 120_000, upkeep: 1_500, pop: 6_000, edgeM: 1500, linkM: 300, gapM: 1200, max: 6 },
   upgrades: {
     lane: { speed: 1.25, demand: 1.08, cost: { bus: [30_000, 6_000], boat: [60_000, 4_000], tram: [90_000, 18_000], metro: [250_000, 40_000], rer: [250_000, 25_000] } },
     long: { capacity: 1.4, upkeep: 1.15, cost: 0.4 },

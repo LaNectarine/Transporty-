@@ -71,6 +71,12 @@ const CITIES: Record<string, Config> = {
       { name: 'Plage de l’Anse Vata', lat: -22.304, lon: 166.4423, kind: 'loisirs' },
       { name: 'Baie des Citrons', lat: -22.298, lon: 166.4375, kind: 'loisirs' },
       { name: 'Ducos Centre', lat: -22.2367, lon: 166.4483, kind: 'commerce' },
+      { name: 'Aquarium des Lagons', lat: -22.3024, lon: 166.438, kind: 'loisirs' },
+      { name: 'Musée de la Nouvelle-Calédonie', lat: -22.2759, lon: 166.4434, kind: 'culture' },
+      { name: 'Plage de Magenta', lat: -22.2663, lon: 166.4723, kind: 'loisirs' },
+      { name: 'Plage du Kuendu', lat: -22.2597, lon: 166.3905, kind: 'loisirs' },
+      { name: 'Parc du Ouen Toro', lat: -22.3077, lon: 166.4558, kind: 'loisirs' },
+      { name: 'Dumbéa Mall', lat: -22.2039, lon: 166.4514, kind: 'commerce' },
     ],
     // les lignes de bus portent leur numéro au début de leur nom (« L3 - Tanéo »)
     transit: { name: 'Tanéo', network: /tan[ée]o/i, ref: (t) => /^([A-Z]\d+)\b/.exec(t.name ?? '')?.[1] },

@@ -17,6 +17,7 @@ export interface Progress {
   duelBadges: number;
   /** nombre de manches que le duel compte dans cette ville */
   duelRounds: number;
+  parkings: number;
   free: { on: boolean; done: boolean };
   tally: Tally;
 }
@@ -74,8 +75,12 @@ export const ACHIEVEMENTS: Achievement[] = [
     done: (p) => p.lines.some((l) => places(p, 'gare').filter((g) => near(l, g.x, g.y)).length >= 2),
   },
   {
-    id: 'all-places', icon: '🧭', group: 'Réseau', title: 'Guide touristique', text: 'Un arrêt à moins de 400 m de chaque lieu connu de la ville.',
-    done: (p) => places(p).length > 0 && places(p).every((x) => servedPlace(p, x)),
+    id: 'all-places', icon: '🧭', group: 'Réseau', title: 'Guide touristique', text: 'Un arrêt à moins de 400 m de chaque grand lieu de la ville (hors collèges et lycées).',
+    done: (p) => { const big = places(p).filter((x) => x.kind !== 'ecole'); return big.length > 0 && big.every((x) => servedPlace(p, x)); },
+  },
+  {
+    id: 'schools', icon: '🏫', group: 'Réseau', title: 'Carnet de correspondance', text: 'Un arrêt à moins de 400 m de dix collèges ou lycées.',
+    done: (p) => places(p, 'ecole').filter((x) => servedPlace(p, x)).length >= 10, when: (c) => (c.places ?? []).filter((x) => x.kind === 'ecole').length >= 10,
   },
 
   { id: 'first-tram', icon: '🚊', group: 'Modes', title: 'Sur les rails', text: 'Ouvrir une ligne de tram.', done: (p) => p.lines.some((l) => l.mode === 'tram') },
@@ -93,6 +98,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'served90', icon: '🌆', group: 'Habitants', title: 'Presque tout le monde', text: 'Desservir 90 % des habitants.', done: (p) => p.stats.servedShare >= 0.9 },
   { id: 'riders100k', icon: '🎟️', group: 'Habitants', title: 'Ça circule', text: '100 000 voyageurs par mois.', done: (p) => p.stats.totalRiders >= 100_000 },
   { id: 'riders1m', icon: '🎉', group: 'Habitants', title: 'Le million', text: 'Un million de voyageurs par mois.', done: (p) => p.stats.totalRiders >= 1_000_000 },
+  { id: 'parking1', icon: '🅿️', group: 'Réseau', title: 'Laissez la voiture', text: 'Ouvrir un parking relais relié à une ligne.', done: (p) => p.parkings >= 1 && [...p.stats.perLine.values()].some((s) => s.parkingPop > 0) },
   { id: 'upgrade1', icon: '🔧', group: 'Gestion', title: 'Coup de neuf', text: 'Améliorer une ligne.', done: (p) => p.lines.some((l) => (l.upgrades?.length ?? 0) >= 1) },
   { id: 'upgrade4', icon: '💎', group: 'Gestion', title: 'Ligne modèle', text: 'Une ligne avec ses quatre améliorations.', done: (p) => p.lines.some((l) => (l.upgrades?.length ?? 0) >= 4) },
   { id: 'request1', icon: '👂', group: 'Habitants', title: 'À l’écoute', text: 'Exaucer une demande des habitants.', done: (p) => p.requestsDone >= 1 },

@@ -9,6 +9,8 @@ export interface NetworkStats {
   totalRiders: number;
   /** part de la population vivant dans une cellule desservie, 0–1 */
   servedShare: number;
+  /** entretien mensuel des parkings relais */
+  parkingUpkeep: number;
 }
 
 function near(a: Line, b: Line, dist: number): boolean {
@@ -22,6 +24,8 @@ export function computeStats(
   free = false,
   /** événement en cours : les lignes qui s'arrêtent près du lieu attirent plus de monde */
   event: { x: number; y: number } | null = null,
+  /** parkings relais : leurs automobilistes se partagent entre les lignes qui s'arrêtent tout près */
+  parkings: { x: number; y: number }[] = [],
 ): NetworkStats {
   const perRider = free ? BALANCE.free.compensation : BALANCE.fare;
   const boost = (free ? BALANCE.free.demandBoost : 1) * (city.demandScale ?? 1);
@@ -46,14 +50,22 @@ export function computeStats(
   const stationSharers = new Map<string, number>();
   for (const list of links) for (const st of list) stationSharers.set(st.name, (stationSharers.get(st.name) ?? 0) + 1);
 
+  // chaque parking se partage entre les lignes reliées, selon leur attrait
+  const parked = lines.map(() => 0);
+  for (const park of parkings) {
+    const linked = lines.map((l) => l.stops.some((s) => Math.hypot(s.x - park.x, s.y - park.y) <= BALANCE.parking.linkM));
+    const total = linked.reduce((sum, on, i) => sum + (on ? appeal[i] : 0), 0);
+    if (total > 0) linked.forEach((on, i) => on && (parked[i] += (BALANCE.parking.pop * appeal[i]) / total));
+  }
+
   const pop = lines.map((_, i) => {
-    let p = 0;
+    let p = parked[i];
     for (const c of cells[i]) p += (g.pop[c] * appeal[i]) / sharers.get(c)!;
     for (const st of links[i]) p += (st.pop * BALANCE.offMapPopShare) / stationSharers.get(st.name)!;
     return p;
   });
   const around = lines.map((_, i) => {
-    let p = 0;
+    let p = parked[i];
     for (const c of cells[i]) p += g.pop[c];
     for (const st of links[i]) p += st.pop * BALANCE.offMapPopShare;
     return p;
@@ -91,6 +103,7 @@ export function computeStats(
       saturated: demand > capacity,
       popCaptured: pop[i],
       popAround: around[i],
+      parkingPop: parked[i],
       destFactor,
       revenue: riders * perRider,
       upkeep: l.vehicles * t.upkeepVehicle + lengthKm * m.upkeepKm + overhead,
@@ -101,5 +114,5 @@ export function computeStats(
   const totalPop = g.pop.reduce((s, v) => s + v, 0);
   let served = 0;
   for (const c of sharers.keys()) served += g.pop[c];
-  return { perLine, totalRiders, servedShare: totalPop > 0 ? served / totalPop : 0 };
+  return { perLine, totalRiders, servedShare: totalPop > 0 ? served / totalPop : 0, parkingUpkeep: parkings.length * BALANCE.parking.upkeep };
 }

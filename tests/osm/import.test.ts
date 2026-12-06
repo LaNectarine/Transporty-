@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { validateCity } from '../../src/city/load';
-import { buildCity, project, type OsmElement } from '../../tools/osm/import';
+import { buildCity, project, schoolName, type OsmElement } from '../../tools/osm/import';
 
 // Petit monde autour de l'origine (43.6, 3.88) : 0,001° de latitude ≈ 111 m, de longitude ≈ 80,6 m.
 const ORIGIN = { lat: 43.6, lon: 3.88 };
@@ -228,7 +228,44 @@ describe('bord de mer et lignes de bus sans numéro', () => {
     expect(city.offMapStations).toEqual([]);
   });
 
+  it('ramène sur la terre ferme un lieu noté dans l’eau', () => {
+    const c = buildCity([[coast, island, road]], {
+      ...opts, transit: undefined,
+      places: [{ name: 'La Plage', ...at(500, 420), kind: 'loisirs' }, { name: 'La Mairie', ...at(0, -200), kind: 'mairie' }],
+    });
+    const [beach, hall] = c.places!;
+    expect(beach.x).toBeLessThan(300);
+    expect(beach.x).toBeGreaterThan(200);
+    expect(beach.y).toBeCloseTo(500, -2);
+    expect(hall.x).toBeCloseTo(-200, 0);
+  });
+
   it('une ville sans trait de côte n’a pas de mer', () => {
     expect(buildCity([[road]], opts).water).toEqual([]);
+  });
+});
+
+describe('collèges et lycées', () => {
+  it('range les noms d’établissement', () => {
+    expect(schoolName('Lycée polyvalent privé Jean Mermoz')).toBe('Lycée Jean Mermoz');
+    expect(schoolName('Collège De Magenta')).toBe('Collège de Magenta');
+    expect(schoolName('Section SEGPA')).toBe('');
+    expect(schoolName('École maternelle')).toBe('');
+  });
+
+  it('en fait des lieux, lycées d’abord, sans doublon pour un même établissement', () => {
+    const school = (name: string, y: number, x: number): OsmElement => ({ type: 'node', id: nextId++, ...at(y, x), tags: { amenity: 'school', name } });
+    const c = buildCity([[...elements,
+      school('Collège Voltaire', 300, 300),
+      school('Lycée général et technologique Clemenceau', -300, 200),
+      school('Lycée professionnel Clemenceau', -310, 260),
+      school('École primaire', 0, 0),
+      school('Lycée Trop Loin', 0, 9000),
+      // un bâtiment scolaire reste un bâtiment : seul le relevé des établissements (sans tracé) donne les repères
+      closed({ building: 'school', amenity: 'school', name: 'Lycée Bâti' }, square(-300, -300, 15)),
+    ]], OPTS);
+    expect(c.places!.map((p) => [p.name, p.kind])).toEqual([['Lycée Clemenceau', 'ecole'], ['Collège Voltaire', 'ecole']]);
+    expect(c.places![1].x).toBeCloseTo(300, 0);
+    expect(c.buildings).toHaveLength(city.buildings.length + 1);
   });
 });

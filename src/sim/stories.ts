@@ -37,6 +37,15 @@ export const STORIES: Story[] = [
     outro: 'Inès a ses repères dans toute la ville, et elle parle de votre réseau à toute sa promo.',
   },
   {
+    key: 'lina', who: 'Lina', role: 'lycéenne', avatar: '🧑‍🎓',
+    steps: [
+      { kinds: ['ecole'], kind: 'link', text: 'Lina entre {à place} à la rentrée. Depuis {home}, elle voudrait y aller seule, comme une grande.' },
+      { kinds: ['stade', 'loisirs'], kind: 'link', text: 'Le mercredi, Lina s’entraîne {à place}. Il lui faut un trajet depuis {home}, sac de sport sur l’épaule.' },
+      { kinds: ['culture', 'centre', 'commerce'], kind: 'time', text: 'Samedi, sortie avec ses amies {à place} : {min} minutes depuis {home}, ou elle ratera le début.' },
+    ],
+    outro: 'Lina connaît le réseau par cœur. Elle a même corrigé le plan affiché à l’arrêt.',
+  },
+  {
     key: 'marcel', who: 'Marcel', role: 'retraité', avatar: '👴',
     steps: [
       { kinds: ['hopital'], kind: 'link', text: 'Marcel a des rendez-vous réguliers {à place}. Depuis {home}, il ne veut plus déranger sa voisine pour l’y conduire.' },
@@ -87,8 +96,8 @@ export const STORIES: Story[] = [
 const GENDER: Record<string, 'le' | 'la' | 'l’'> = {
   gare: 'la', place: 'la', faculté: 'la', promenade: 'la', mairie: 'la', plage: 'la', baie: 'la', zone: 'la', clinique: 'la',
   chu: 'le', stade: 'le', zoo: 'le', parc: 'le', domaine: 'le', jardin: 'le', marché: 'le', médipôle: 'le', centre: 'le',
-  musée: 'le', campus: 'le',
-  université: 'l’', hôtel: 'l’', hôpital: 'l’', aérodrome: 'l’', aéroport: 'l’',
+  musée: 'le', campus: 'le', lycée: 'le', collège: 'le',
+  université: 'l’', aquarium: 'l’', hôtel: 'l’', hôpital: 'l’', aérodrome: 'l’', aéroport: 'l’',
 };
 
 /**

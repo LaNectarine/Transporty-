@@ -10,6 +10,7 @@ import { el, euros, int } from './dom';
 const WHO: Record<string, string> = {
   gare: 'Les voyageurs',
   campus: 'Les étudiants',
+  ecole: 'Les élèves',
   hopital: 'Les soignants',
   stade: 'Les supporters',
   loisirs: 'Les familles',

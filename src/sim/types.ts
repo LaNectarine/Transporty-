@@ -38,6 +38,8 @@ export interface LineStats {
   destFactor: number;
   revenue: number;
   upkeep: number;
+  /** automobilistes amenés par les parkings relais reliés à la ligne */
+  parkingPop: number;
   /** part de l'entretien due aux frais de structure du réseau */
   overhead: number;
 }

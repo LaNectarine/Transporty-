@@ -17,7 +17,7 @@ const line = (mode: Line['mode'], xs: number[]): Line => ({
   lengthM: xs[xs.length - 1] - xs[0], vehicles: 3,
 });
 const stats = (over: Partial<LineStats>): LineStats => ({
-  demand: 100, capacity: 200, riders: 100, saturated: false, popCaptured: 0, popAround: 0, destFactor: 1, revenue: 0, upkeep: 0, overhead: 0, ...over,
+  demand: 100, capacity: 200, riders: 100, saturated: false, popCaptured: 0, popAround: 0, destFactor: 1, revenue: 0, upkeep: 0, overhead: 0, parkingPop: 0, ...over,
 });
 const first = () => 0;
 

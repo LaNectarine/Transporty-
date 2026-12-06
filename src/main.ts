@@ -29,6 +29,7 @@ import { showHome, type HomeCity } from './ui/home';
 import { createHud } from './ui/hud';
 import { createJournal } from './ui/journal';
 import { createLinePanel } from './ui/linePanel';
+import { createParkingTool, type ParkingTool } from './ui/parkingTool';
 import { createToasts } from './ui/toasts';
 import { createToolbar } from './ui/toolbar';
 
@@ -36,7 +37,7 @@ declare global {
   interface Window {
     __ready?: boolean;
     __game?: Game;
-    __debug?: { draftStops(): number; setDay?(t: number): void };
+    __debug?: { draftStops(): number; setDay?(t: number): void; frame?(pts: [number, number][]): void };
   }
 }
 
@@ -81,9 +82,21 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
       hint.classList.toggle('warn', warn);
     },
     onLineCreated: (id) => panel.select(id),
+    onStateChange: () => {
+      if (tool.active()) parking?.cancel();
+      toolbar?.refresh();
+    },
+  });
+  const parking: ParkingTool = createParkingTool(view, game, {
+    hint(message, warn = false) {
+      hint.textContent = message ?? '';
+      hint.classList.toggle('hidden', !message);
+      hint.classList.toggle('warn', warn);
+    },
+    toast: (message) => toasts.show(message, '', 5),
     onStateChange: () => toolbar?.refresh(),
   });
-  window.__debug = { draftStops: () => tool.draftStops() };
+  window.__debug = { draftStops: () => tool.draftStops(), frame: (pts) => view.rig.frame(pts) };
 
   const panel = createLinePanel(ui, game, {
     onSelect: (id) => lines.setSelected(id),
@@ -100,7 +113,17 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
   });
 
   const toolbar = createToolbar(ui, game, {
-    onMode: (mode) => tool.start(mode),
+    onMode: (mode) => {
+      parking.cancel();
+      tool.start(mode);
+    },
+    parking: {
+      toggle: () => {
+        tool.cancel();
+        parking.toggle();
+      },
+      on: () => parking.active(),
+    },
     activeMode: () => tool.active(),
     onOverlay: (o) => {
       overlays.set(o);
@@ -174,7 +197,7 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
 
   // clic sur une ligne de la carte quand aucun outil n'est en main
   view.canvas.addEventListener('pointerup', (e) => {
-    if (e.button !== 0 || tool.active() || view.rig.dragged()) return;
+    if (e.button !== 0 || tool.active() || parking.active() || view.rig.dragged()) return;
     // un clic sur un véhicule : on monte à bord
     const vehicle = lines.pickVehicle(e.clientX, e.clientY);
     if (vehicle) return ride.board(vehicle.lineId, vehicle.index);

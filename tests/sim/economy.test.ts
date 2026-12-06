@@ -4,7 +4,7 @@ import { buildCost, extendCost, monthlyBalance, refund } from '../../src/sim/eco
 import type { Line, LineStats } from '../../src/sim/types';
 
 const stats = (over: Partial<LineStats>): LineStats => ({
-  demand: 0, capacity: 0, riders: 0, saturated: false, popCaptured: 0, popAround: 0, destFactor: 1, revenue: 0, upkeep: 0, overhead: 0, ...over,
+  demand: 0, capacity: 0, riders: 0, saturated: false, popCaptured: 0, popAround: 0, destFactor: 1, revenue: 0, upkeep: 0, overhead: 0, parkingPop: 0, ...over,
 });
 
 describe('argent', () => {
@@ -25,7 +25,7 @@ describe('argent', () => {
 
   it('calcule le solde mensuel : recettes + subvention − entretien', () => {
     const perLine = new Map([[1, stats({ revenue: 1000, upkeep: 300 })], [2, stats({ revenue: 500, upkeep: 900 })]]);
-    const b = monthlyBalance({ perLine, totalRiders: 0, servedShare: 1 });
+    const b = monthlyBalance({ perLine, totalRiders: 0, servedShare: 1, parkingUpkeep: 0 });
     expect(b.revenue).toBe(1500);
     expect(b.upkeep).toBe(1200);
     expect(b.subsidy).toBe(BALANCE.subsidyMax);

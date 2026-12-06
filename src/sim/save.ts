@@ -57,6 +57,7 @@ function isState(s: unknown): s is GameState {
             (q.kind !== 'direct' || MODES.includes(q.mode!)) &&
             (q.kind !== 'time' || Number.isFinite(q.minutes)),
         ))) &&
+    (st.parkings === undefined || (Array.isArray(st.parkings) && st.parkings.every((p) => !!p && Number.isFinite(p.x) && Number.isFinite(p.y)))) &&
     (st.duel === undefined || (Array.isArray(st.duel) && st.duel.every((d) => typeof d === 'string'))) &&
     (st.achievements === undefined || (Array.isArray(st.achievements) && st.achievements.every((a) => typeof a === 'string'))) &&
     (st.tally === undefined || (!!st.tally && Object.values(st.tally).every((v) => Number.isInteger(v)))) &&

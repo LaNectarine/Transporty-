@@ -194,6 +194,7 @@ export function createLinePanel(
       panel.appendChild(box);
     }
     row('Longueur', `${(line.lengthM / 1000).toFixed(1).replace('.', ',')} km · ${line.stops.length} arrêts`);
+    if (stats.parkingPop > 0) row('Parking relais', `${int(stats.parkingPop)} automobilistes à portée`);
     if (stats.saturated) {
       const maxed = line.vehicles >= BALANCE.modes[line.mode].maxVehicles;
       const longer = !line.upgrades?.includes('long');
