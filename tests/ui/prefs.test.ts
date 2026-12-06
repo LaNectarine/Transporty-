@@ -8,20 +8,20 @@ const memory = () => {
 
 describe('réglages', () => {
   it('sont activés par défaut', () => {
-    expect(loadPrefs(memory())).toEqual({ cycle: true, sound: true });
+    expect(loadPrefs(memory())).toEqual({ cycle: true, sound: true, voices: true });
   });
 
   it('se retrouvent après enregistrement', () => {
     const s = memory();
-    savePrefs(s, { cycle: false, sound: true });
-    expect(loadPrefs(s)).toEqual({ cycle: false, sound: true });
+    savePrefs(s, { cycle: false, sound: true, voices: true });
+    expect(loadPrefs(s)).toEqual({ cycle: false, sound: true, voices: true });
   });
 
   it('ignorent un contenu abîmé ou étranger', () => {
     const s = memory();
     s.setItem('transporty.prefs', '{oops');
-    expect(loadPrefs(s)).toEqual({ cycle: true, sound: true });
+    expect(loadPrefs(s)).toEqual({ cycle: true, sound: true, voices: true });
     s.setItem('transporty.prefs', '{"cycle":"non","sound":false}');
-    expect(loadPrefs(s)).toEqual({ cycle: true, sound: false });
+    expect(loadPrefs(s)).toEqual({ cycle: true, sound: false, voices: true });
   });
 });

@@ -4,6 +4,8 @@ import type { CityData } from './city/types';
 import { createLinesView } from './render/linesView';
 import { confetti } from './ui/confetti';
 import { createTransitLegend } from './ui/transitLegend';
+import { makeVoice } from './sim/voices';
+import { createVoices } from './ui/voices';
 import { createPhotoMode } from './ui/photoMode';
 import { createDuelPanel, roundValue } from './ui/duelPanel';
 import { showEnding } from './ui/ending';
@@ -106,7 +108,7 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
   const prefs = loadPrefs(storage);
   const sound = createSound(() => prefs.sound);
   const prefBox = el('div', 'prefs');
-  const prefButton = (key: 'cycle' | 'sound', icon: string, label: string) => {
+  const prefButton = (key: 'cycle' | 'sound' | 'voices', icon: string, label: string) => {
     const b = el('button', '', icon, { 'data-pref': key });
     const sync = () => {
       b.classList.toggle('off', !prefs[key]);
@@ -123,6 +125,7 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
   };
   prefButton('cycle', '☾', 'Cycle jour/nuit');
   prefButton('sound', '♪', 'Sons');
+  prefButton('voices', '💬', 'Paroles d’habitants');
   const photo = createPhotoMode(ui, prefBox, view, {
     caption: () => `${city.name} · ${dateLabel(game.state.month)} · Transporty`,
     pause: () => {
@@ -152,11 +155,23 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
     el('div', 'attribution', city.provisional ? 'Carte provisoire' : '© les contributeurs d’OpenStreetMap'),
   );
 
+  const voices = createVoices(ui, view);
+  const speak = (lineId: number, fresh: boolean) => {
+    const line = game.state.lines.find((l) => l.id === lineId);
+    if (!line || !prefs.voices || photo.active() || ui.querySelector('.veil')) return;
+    const voice = makeVoice(city, line, game.stats.perLine.get(line.id), Math.random, fresh);
+    if (voice) voices.show(voice);
+  };
   let adviceMonth = -12;
   let freeHintMonth = -12;
   game.on((e) => {
     if (e.type === 'changed') {
-      if (game.state.lines.length > known) sound.play('build');
+      if (game.state.lines.length > known) {
+        sound.play('build');
+        // un habitant salue la nouvelle ligne
+        const line = game.state.lines[game.state.lines.length - 1];
+        setTimeout(() => speak(line.id, true), 1800);
+      }
       known = game.state.lines.length;
     } else if (e.type === 'unlock') {
       sound.play('unlock');
@@ -204,6 +219,10 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
         `Le réseau perd ${euros(-e.net)} par mois : le compteur ne démarre que les mois sans déficit. Les lignes à perte sont en rouge dans la liste — allégez-les, ou revenez aux billets le temps d'ajuster.`,
         12,
       );
+    }
+    // de temps en temps, un habitant donne des nouvelles d'une ligne
+    if (e.type === 'month' && game.state.month % BALANCE.voiceEveryMonths === 0 && game.state.lines.length > 0) {
+      speak(game.state.lines[Math.floor(Math.random() * game.state.lines.length)].id, false);
     }
     if (e.type === 'month' || e.type === 'changed') saveGame(storage, game.state);
   });

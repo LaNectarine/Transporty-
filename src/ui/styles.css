@@ -1141,3 +1141,91 @@ button.primary:hover:not(:disabled) {
   outline: 2px solid #5a4a40;
   outline-offset: 1px;
 }
+
+/* ---------- paroles d'habitants ---------- */
+.voices {
+  position: absolute;
+  inset: 0;
+  pointer-events: none !important;
+  overflow: hidden;
+}
+
+.voice {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 270px;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  pointer-events: auto;
+  cursor: pointer;
+  border-radius: 16px;
+  transition: opacity 0.4s;
+  animation: voice-in 0.45s ease both;
+}
+
+.voice::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  background: inherit;
+  transform: rotate(45deg);
+  border-radius: 3px;
+}
+
+.voice .avatar {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+  background: rgba(232, 146, 124, 0.2);
+}
+
+.voice.crowded .avatar {
+  background: rgba(240, 184, 90, 0.35);
+}
+
+.voice.quiet .avatar {
+  background: rgba(111, 181, 201, 0.3);
+}
+
+.voice b {
+  font-size: 12px;
+}
+
+.voice p {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+
+.voice.leaving {
+  opacity: 0;
+}
+
+@keyframes voice-in {
+  from {
+    opacity: 0;
+    margin-top: 8px;
+  }
+  to {
+    opacity: 1;
+    margin-top: 0;
+  }
+}
+
+/* les réglages s'empilent pour ne pas mordre sur la barre d'outils */
+.prefs {
+  flex-direction: column-reverse;
+}
