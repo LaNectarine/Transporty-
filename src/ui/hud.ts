@@ -66,8 +66,16 @@ export function createHud(parent: HTMLElement, game: Game): { refresh(): void; f
     const goal = BALANCE.free.monthsToWin;
     free.classList.toggle('hidden', !f.offered);
     free.classList.toggle('on', f.on);
-    free.textContent = !f.on ? 'Passer à la gratuité' : f.done ? 'Gratuité ✓' : `Gratuité · ${Math.min(f.months, goal)}/${goal} mois`;
-    free.title = f.on
+    const deficit = f.on && !f.done && balance.net < 0;
+    free.classList.toggle('deficit', deficit);
+    free.textContent = !f.on
+      ? 'Passer à la gratuité'
+      : f.done
+        ? 'Gratuité ✓'
+        : `Gratuité · ${Math.min(f.months, goal)}/${goal} mois${deficit ? ' · en déficit' : ''}`;
+    free.title = deficit
+      ? 'Le réseau est en déficit : le compteur ne démarre que les mois sans déficit. Les lignes à perte sont en rouge dans la liste. Cliquez pour revenir aux billets.'
+      : f.on
       ? 'Transports gratuits : la métropole verse une compensation par voyageur. Cliquez pour revenir aux billets.'
       : `Plus de billets : la métropole verse ${BALANCE.free.compensation.toFixed(2).replace('.', ',')} € par voyageur et la fréquentation augmente. Tenez ${goal} mois de suite sans déficit. Réversible à tout moment.`;
     dateText.textContent = dateLabel(s.month);

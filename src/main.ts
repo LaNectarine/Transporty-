@@ -67,6 +67,7 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
     onSelect: (id) => lines.setSelected(id),
     onExtend: (id) => tool.startExtend(id),
     warn: (message) => toasts.show(message, '', 4),
+    onHidden: (modes) => lines.setHidden(modes),
   });
 
   const toolbar = createToolbar(ui, game, {
@@ -129,6 +130,7 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
   );
 
   let adviceMonth = -12;
+  let freeHintMonth = -12;
   game.on((e) => {
     if (e.type === 'changed') {
       if (game.state.lines.length > known) sound.play('build');
@@ -163,6 +165,14 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
       adviceMonth = game.state.month;
       const line = game.state.lines.find((l) => l.id === e.lineId);
       if (line) toasts.show('Le budget est dans le rouge', `${line.name} coûte plus qu'elle ne rapporte. Rien ne presse : ajustez-la quand vous voulez.`, 9);
+    }
+    if (e.type === 'month' && game.state.free.on && !game.state.free.done && e.net < 0 && game.state.month - freeHintMonth >= 6) {
+      freeHintMonth = game.state.month;
+      toasts.show(
+        'La gratuité est en déficit',
+        `Le réseau perd ${euros(-e.net)} par mois : le compteur ne démarre que les mois sans déficit. Les lignes à perte sont en rouge dans la liste — allégez-les, ou revenez aux billets le temps d'ajuster.`,
+        12,
+      );
     }
     if (e.type === 'month' || e.type === 'changed') saveGame(storage, game.state);
   });

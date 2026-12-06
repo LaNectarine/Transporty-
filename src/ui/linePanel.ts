@@ -1,6 +1,7 @@
 import { BALANCE } from '../sim/balance';
 import { refund } from '../sim/economy';
 import type { Game } from '../sim/game';
+import type { Mode } from '../sim/types';
 import { createConfirm } from './confirm';
 import { el, euros, int, signedEuros } from './dom';
 import { MODE_LABEL, groupLines, shortName } from './lineGroups';
@@ -13,10 +14,17 @@ export interface LinePanel {
 export function createLinePanel(
   parent: HTMLElement,
   game: Game,
-  opts: { onSelect(lineId: number | null): void; onExtend(lineId: number): void; warn(message: string): void },
+  opts: {
+    onSelect(lineId: number | null): void;
+    onExtend(lineId: number): void;
+    warn(message: string): void;
+    /** modes à masquer sur la carte */
+    onHidden(modes: ReadonlySet<Mode>): void;
+  },
 ): LinePanel {
   const list = el('div', 'line-list panel hidden');
   const folded = new Set<string>();
+  const hiddenModes = new Set<Mode>();
   const panel = el('div', 'line-panel panel hidden');
   parent.append(list, panel);
   let current: number | null = null;
@@ -35,21 +43,37 @@ export function createLinePanel(
     list.classList.toggle('hidden', game.state.lines.length === 0);
     for (const group of groupLines(game.state.lines)) {
       const closed = folded.has(group.mode);
-      const head = el('button', 'group', '', { 'data-group': group.mode, 'aria-expanded': String(!closed) });
-      head.append(el('span', '', MODE_LABEL[group.mode]), el('small', '', `${group.lines.length} ${closed ? '▸' : '▾'}`));
-      head.addEventListener('click', () => {
+      const head = el('div', 'group-head');
+      const fold = el('button', 'group', '', { 'data-group': group.mode, 'aria-expanded': String(!closed) });
+      fold.append(el('span', '', MODE_LABEL[group.mode]), el('small', '', `${group.lines.length} ${closed ? '▸' : '▾'}`));
+      fold.addEventListener('click', () => {
         if (closed) folded.delete(group.mode);
         else folded.add(group.mode);
         render();
       });
+      const masked = hiddenModes.has(group.mode);
+      const eye = el('button', `eye${masked ? ' off' : ''}`, '👁', {
+        'data-hide': group.mode,
+        'aria-pressed': String(masked),
+        title: `${masked ? 'Afficher' : 'Masquer'} les lignes de ${MODE_LABEL[group.mode].toLowerCase()} sur la carte`,
+      });
+      eye.addEventListener('click', () => {
+        if (masked) hiddenModes.delete(group.mode);
+        else hiddenModes.add(group.mode);
+        opts.onHidden(new Set(hiddenModes));
+        render();
+      });
+      head.append(fold, eye);
       list.appendChild(head);
       if (closed) continue;
       const chips = el('div', 'chips');
       for (const line of group.lines) {
-        const saturated = game.stats.perLine.get(line.id)?.saturated;
-        const chip = el('button', `chip${line.id === current ? ' on' : ''}${saturated ? ' full' : ''}`, '', {
+        const st = game.stats.perLine.get(line.id);
+        const saturated = st?.saturated;
+        const loss = !!st && st.revenue < st.upkeep;
+        const chip = el('button', `chip${line.id === current ? ' on' : ''}${saturated ? ' full' : ''}${loss ? ' loss' : ''}`, '', {
           'data-line': String(line.id),
-          title: saturated ? `${line.name} — saturée` : line.name,
+          title: `${line.name}${saturated ? ' — saturée' : ''}${loss ? ' — à perte' : ''}`,
         });
         const dot = el('i');
         dot.style.background = line.color;

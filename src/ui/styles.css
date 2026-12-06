@@ -745,3 +745,35 @@ button.primary:hover:not(:disabled) {
     opacity: 0.6;
   }
 }
+
+/* ---------- masquer un mode, lignes à perte ---------- */
+.line-list .group-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.line-list .group-head .group {
+  flex: 1;
+}
+
+.line-list .eye {
+  padding: 2px 6px;
+  font-size: 13px;
+  background: none;
+  box-shadow: none;
+}
+
+.line-list .eye.off {
+  opacity: 0.35;
+  text-decoration: line-through;
+}
+
+.chip.loss span {
+  color: #c0563f;
+  font-weight: 700;
+}
+
+.hud .free.deficit {
+  background: #d9735c;
+}

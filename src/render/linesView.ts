@@ -119,6 +119,8 @@ interface LineVisual {
 export interface LinesView {
   setDraft(mode: Mode | null, stops: Stop[], path: Pt[] | null, hover?: Stop | null): void;
   setSelected(lineId: number | null): void;
+  /** Masque sur la carte les lignes des modes donnés (elles continuent de rouler). */
+  setHidden(modes: ReadonlySet<Mode>): void;
   pickLine(clientX: number, clientY: number): number | null;
 }
 
@@ -128,6 +130,7 @@ export function createLinesView(view: View, game: Game): LinesView {
   view.scene.add(root, draftGroup);
   const visuals = new Map<number, LineVisual>();
   let selected: number | null = null;
+  let hidden: ReadonlySet<Mode> = new Set();
   let scale = 1;
   let clock = 0;
   let draft: { mode: Mode; stops: Stop[]; path: Pt[] | null; hover: Stop | null } | null = null;
@@ -187,10 +190,12 @@ export function createLinesView(view: View, game: Game): LinesView {
       alive.add(line.id);
       const key = keyOf(line);
       const old = visuals.get(line.id);
+      if (old) old.group.visible = !hidden.has(line.mode);
       if (old?.key === key) continue;
       if (old) dispose(old.group);
       const visual = build(line);
       visual.key = key;
+      visual.group.visible = !hidden.has(line.mode);
       visuals.set(line.id, visual);
     }
     for (const [id, visual] of visuals) {
@@ -257,6 +262,10 @@ export function createLinesView(view: View, game: Game): LinesView {
       draft = mode ? { mode, stops, path, hover } : null;
       renderDraft();
     },
+    setHidden(modes) {
+      hidden = modes;
+      sync();
+    },
     setSelected(lineId) {
       selected = lineId;
       sync();
@@ -267,6 +276,7 @@ export function createLinesView(view: View, game: Game): LinesView {
       let best: number | null = null;
       let bestD = Math.max(30, view.rig.distance() * 0.014);
       for (const line of game.state.lines) {
+        if (hidden.has(line.mode)) continue;
         for (let i = 0; i < line.path.length - 1; i++) {
           const [ax, ay] = line.path[i];
           const [bx, by] = line.path[i + 1];

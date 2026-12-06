@@ -99,5 +99,5 @@ export const BALANCE: Balance = {
     rerChance: 0.2,
     reward: { link: [20_000, 8], tram: [80_000, 25], metro: [250_000, 80], rer: 400_000 },
   },
-  free: { unlockShare: 0.75, compensation: 0.3, demandBoost: 1.25, monthsToWin: 12 },
+  free: { unlockShare: 0.75, compensation: 0.35, demandBoost: 1.25, monthsToWin: 12 },
 };
