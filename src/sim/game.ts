@@ -1,8 +1,9 @@
 import type { CityData, Pt } from '../city/types';
 import { BALANCE } from './balance';
 import { buildCost, extendCost, monthlyBalance, refund } from './economy';
-import { duel, type Round, type RoundId } from './duel';
+import { duel, forgetRival, type Round, type RoundId } from './duel';
 import { eventActive, newEventsState, scheduleEvent, servesEvent, type CityEvent, type EventsState } from './events';
+import { growCity, grownPop, type Growth } from './growth';
 import { generateRequest, isSatisfied, newRequestsState, type Request, type RequestsState } from './requests';
 import { computeStats, type NetworkStats } from './ridership';
 import { createRouter, pathLength, type Router } from './routing';
@@ -32,6 +33,8 @@ export interface GameState {
   /** manches du duel avec le réseau réel déjà remportées (le badge reste acquis) */
   duel: RoundId[];
   events: EventsState;
+  /** habitants gagnés par cellule grâce au réseau */
+  growth: Growth;
 }
 
 export type GameEvent =
@@ -47,6 +50,7 @@ export type GameEvent =
   | { type: 'event-start'; event: CityEvent; served: boolean }
   | { type: 'event-served'; event: CityEvent }
   | { type: 'event-end'; event: CityEvent }
+  | { type: 'growth'; added: number }
   | { type: 'completed' }
   | { type: 'changed' };
 
@@ -88,6 +92,7 @@ export function newGameState(cityId: string, cityVersion = ''): GameState {
     requests: newRequestsState(),
     duel: [],
     events: newEventsState(),
+    growth: {},
   };
 }
 
@@ -111,13 +116,19 @@ export class Game {
   stats: NetworkStats;
   private listeners = new Set<(e: GameEvent) => void>();
 
-  constructor(readonly city: CityData, state?: GameState) {
+  /** la ville telle qu'elle est devenue : la carte d'origine plus les habitants gagnés */
+  readonly city: CityData;
+
+  constructor(readonly baseCity: CityData, state?: GameState) {
+    const city = baseCity;
     this.state = state ?? newGameState(city.id, city.version);
     // les parties d'avant la gratuité n'ont pas ce champ
     this.state.free ??= { offered: false, on: false, months: 0, done: false };
     this.state.requests ??= newRequestsState();
     this.state.duel ??= [];
     this.state.events ??= newEventsState();
+    this.state.growth ??= {};
+    this.city = { ...city, grid: { ...city.grid, pop: grownPop(city.grid.pop, this.state.growth) } };
     this.router = createRouter(city);
     this.stats = this.compute(this.state.lines);
   }
@@ -239,6 +250,17 @@ export class Game {
         r.nextId += 1;
         r.active.push(request);
         this.emit({ type: 'request-new', request });
+      }
+    }
+    if (s.month % BALANCE.growth.everyMonths === 0) {
+      const added = growCity(this.city, this.baseCity.grid.pop, s.growth, s.lines);
+      if (added > 0) {
+        const pop = grownPop(this.baseCity.grid.pop, s.growth);
+        for (let i = 0; i < pop.length; i++) this.city.grid.pop[i] = pop[i];
+        forgetRival(this.city);
+        this.stats = this.compute(s.lines);
+        this.emit({ type: 'growth', added });
+        this.emit({ type: 'changed' });
       }
     }
     const ev = s.events;

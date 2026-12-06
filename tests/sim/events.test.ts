@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { CityData, Pt } from '../../src/city/types';
 import { BALANCE } from '../../src/sim/balance';
 import { eventReward, newEventsState, scheduleEvent } from '../../src/sim/events';
@@ -7,7 +7,13 @@ import { loadGame, saveGame } from '../../src/sim/save';
 import { toyCity } from './helpers';
 
 const rules = { ...BALANCE.events };
-afterEach(() => void Object.assign(BALANCE.events, rules));
+const minPop = BALANCE.growth.minPop;
+// la ville ne grandit pas pendant ces essais : on compare des fréquentations à population égale
+beforeEach(() => void (BALANCE.growth.minPop = Infinity));
+afterEach(() => {
+  Object.assign(BALANCE.events, rules);
+  BALANCE.growth.minPop = minPop;
+});
 
 function city(): CityData {
   const nodes: Pt[] = Array.from({ length: 25 }, (_, i) => [125 + i * 250, 125]);

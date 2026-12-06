@@ -50,6 +50,8 @@ export interface Balance {
   offMapPopShare: number;
   modes: Record<Mode, ModeBalance>;
   milestones: number[];
+  /** hauteur gagnée par les immeubles : part de croissance du quartier × ce facteur */
+  growthRise: number;
   /** un habitant donne des nouvelles d'une ligne tous les N mois */
   voiceEveryMonths: number;
   /** Duel avec le réseau réel : arrêts supposés tous les N mètres, quartier relié si un arrêt est à moins de R mètres, prime par manche gagnée. */
@@ -80,6 +82,8 @@ export interface Balance {
   };
   /** Événements en ville : premier mois possible, délai d'annonce, pause entre deux, rayon de desserte, surcroît de demande, prime de base. */
   events: { firstMonth: number; announceMonths: number; gapMonths: number; radiusM: number; boost: number; reward: number };
+  /** La ville grandit là où elle est desservie : pas en mois, croissance annuelle et plafond par mode (parts de la population d'origine). */
+  growth: { everyMonths: number; minPop: number; yearly: Record<Mode, number>; cap: Record<Mode, number> };
   /** Gratuité : l'objectif de fin de partie. */
   free: {
     /** part d'habitants desservis à partir de laquelle elle est proposée (il faut aussi le RER) */
@@ -118,6 +122,7 @@ export const BALANCE: Balance = {
     rer: { radius: 1000, capacity: 900, speedKmh: 60, speedFactor: 2.0, costKm: 200_000, costStop: 60_000, costVehicle: 800_000, upkeepVehicle: 18_000, upkeepKm: 1_000, maxVehicles: 8, appeal: 5, unlockRiders: 800_000 },
   },
   milestones: [0.25, 0.5, 0.75],
+  growthRise: 2,
   voiceEveryMonths: 3,
   duel: { stopGapM: { bus: 350, tram: 500, metro: 800, rer: 2000 }, districtRadiusM: 400, bonus: 50000 },
   requests: {
@@ -137,5 +142,11 @@ export const BALANCE: Balance = {
     reward: { link: [20_000, 8], tram: [80_000, 25], metro: [250_000, 80], rer: 400_000, serve: [15_000, 4] },
   },
   events: { firstMonth: 5, announceMonths: 3, gapMonths: 4, radiusM: 400, boost: 1.3, reward: 60_000 },
+  growth: {
+    everyMonths: 3,
+    minPop: 40,
+    yearly: { bus: 0.005, tram: 0.015, metro: 0.025, rer: 0.015 },
+    cap: { bus: 0.05, tram: 0.15, metro: 0.3, rer: 0.15 },
+  },
   free: { unlockShare: 0.75, compensation: 0.35, demandBoost: 1.25, monthsToWin: 12 },
 };

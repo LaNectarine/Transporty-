@@ -54,6 +54,7 @@ export function createOverlays(view: View, city: CityData, game: Game): { set(o:
 
   game.on((e) => {
     if (e.type === 'changed' && current === 'coverage') paint();
+    if (e.type === 'growth' && current === 'population') paint();
   });
 
   return {

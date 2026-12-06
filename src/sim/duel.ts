@@ -89,6 +89,9 @@ export function measure(city: CityData, lines: Shape[]): NetworkMeasure {
 
 const rivals = new WeakMap<CityData, NetworkMeasure | null>();
 
+/** À appeler quand la population de la ville change : la mesure du réseau réel est à refaire. */
+export const forgetRival = (city: CityData): void => void rivals.delete(city);
+
 /** Mesure du réseau réel de la ville, ou null quand la carte n'en contient pas. */
 export function rivalMeasure(city: CityData): NetworkMeasure | null {
   if (rivals.has(city)) return rivals.get(city)!;

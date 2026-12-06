@@ -20,6 +20,7 @@ export function showEnding(parent: HTMLElement, game: Game, cityName: string): v
     [`${int(km)} km`, 'de réseau'],
     [int(game.stats.totalRiders), 'voyageurs / mois'],
     [percent(game.stats.servedShare), 'des habitants desservis'],
+    [`+${int(game.city.grid.pop.reduce((a, b) => a + b, 0) - game.baseCity.grid.pop.reduce((a, b) => a + b, 0))}`, 'nouveaux habitants'],
   ];
   for (const [value, label] of rows) {
     const box = el('div');

@@ -18,6 +18,8 @@ export function createHud(parent: HTMLElement, game: Game): { refresh(): void; f
   money.box.appendChild(net);
   const riders = stat('Voyageurs / mois', 'hud-riders');
   const served = stat('Habitants desservis', 'hud-served');
+  const people = el('small', '', '', { id: 'hud-pop' });
+  served.box.appendChild(people);
 
   // Gratuité : n'apparaît qu'une fois proposée par le jeu
   const free = el('button', 'free hidden', '', { id: 'hud-free' });
@@ -62,6 +64,10 @@ export function createHud(parent: HTMLElement, game: Game): { refresh(): void; f
     net.classList.toggle('low', balance.net < 0);
     riders.value.textContent = int(game.stats.totalRiders);
     served.value.textContent = percent(game.stats.servedShare);
+    const pop = game.city.grid.pop.reduce((a, b) => a + b, 0);
+    const gained = pop - game.baseCity.grid.pop.reduce((a, b) => a + b, 0);
+    people.textContent = `${int(pop)} hab.${gained >= 1 ? ` (+${int(gained)})` : ''}`;
+    people.title = gained >= 1 ? `La ville a gagné ${int(gained)} habitants depuis le début, là où votre réseau passe.` : 'Les quartiers desservis attirent de nouveaux habitants, surtout autour du tram et du métro.';
     const f = s.free;
     const goal = BALANCE.free.monthsToWin;
     free.classList.toggle('hidden', !f.offered);

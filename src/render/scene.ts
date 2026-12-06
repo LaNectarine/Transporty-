@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { CityData, Pt } from '../city/types';
 import { createCameraRig, type CameraRig } from './camera';
-import { createCityMesh, PALETTE, toWorld } from './cityMesh';
+import { createCityMesh, PALETTE, raiseBuildings, toWorld } from './cityMesh';
 
 import type { Sky } from './daylight';
 
@@ -17,6 +17,8 @@ export interface View {
   setSky(sky: Sky): void;
   /** Redessine la scène et renvoie le canevas, prêt à être copié dans une image. */
   capture(): HTMLCanvasElement;
+  /** Hauteur des immeubles par cellule, en facteur de leur hauteur d'origine. */
+  setRise(rise: ArrayLike<number>): void;
 }
 
 const SKY = {
@@ -137,6 +139,7 @@ export function createView(container: HTMLElement, city: CityData): View {
     rig,
     city,
     onFrame: (cb) => void callbacks.push(cb),
+    setRise: (rise) => raiseBuildings(mesh.buildings, rise),
     capture() {
       renderer.render(scene, rig.camera);
       return canvas;

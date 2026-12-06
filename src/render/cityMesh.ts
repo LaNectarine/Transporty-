@@ -115,7 +115,14 @@ function buildings(city: CityData): THREE.Mesh {
   const colors: number[] = [];
   const wall = new THREE.Color();
   const roof = new THREE.Color();
+  // pour chaque sommet : la cellule de son bâtiment, afin de le rehausser quand le quartier grandit
+  const cells: number[] = [];
+  const g = city.grid;
   city.buildings.forEach((b, index) => {
+    const col = Math.floor((b.poly[0][0] - g.originX) / g.cell);
+    const row = Math.floor((b.poly[0][1] - g.originY) / g.cell);
+    const cell = col >= 0 && col < g.cols && row >= 0 && row < g.rows ? row * g.cols + col : -1;
+    const from = positions.length / 3;
     wall.set(WALL_TINTS[(index * 7) % WALL_TINTS.length]);
     roof.set(ROOF_TINTS[(index * 5) % ROOF_TINTS.length]);
     const n = b.poly.length;
@@ -150,6 +157,7 @@ function buildings(city: CityData): THREE.Mesh {
         colors.push(roof.r, roof.g, roof.b);
       }
     }
+    for (let v = from; v < positions.length / 3; v++) cells.push(cell);
   });
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -161,6 +169,8 @@ function buildings(city: CityData): THREE.Mesh {
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   mesh.renderOrder = 10;
+  mesh.userData.cells = Int32Array.from(cells);
+  mesh.userData.baseY = Float32Array.from(positions.filter((_, i) => i % 3 === 1));
   return mesh;
 }
 
@@ -218,4 +228,20 @@ export function createCityMesh(city: CityData): CityMesh {
   const b = buildings(city);
   group.add(b);
   return { group, buildings: b };
+}
+
+/**
+ * Rehausse les immeubles des quartiers qui ont grandi : `rise[cellule]` est le facteur appliqué
+ * à leur hauteur d'origine (1 = inchangé).
+ */
+export function raiseBuildings(mesh: THREE.Mesh, rise: ArrayLike<number>): void {
+  const cells = mesh.userData.cells as Int32Array;
+  const baseY = mesh.userData.baseY as Float32Array;
+  const pos = mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+  const arr = pos.array as Float32Array;
+  for (let v = 0; v < cells.length; v++) {
+    const c = cells[v];
+    arr[v * 3 + 1] = baseY[v] * (c >= 0 ? (rise[c] ?? 1) : 1);
+  }
+  pos.needsUpdate = true;
 }

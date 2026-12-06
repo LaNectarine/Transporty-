@@ -53,7 +53,14 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
   ui.appendChild(hint);
 
   const lines = createLinesView(view, game);
-  const overlays = createOverlays(view, city, game);
+  const overlays = createOverlays(view, game.city, game);
+  // les immeubles montent là où la ville a grandi
+  const showGrowth = () => {
+    const base = city.grid.pop;
+    view.setRise(game.city.grid.pop.map((p, i) => (base[i] > 0 ? 1 + ((p - base[i]) / base[i]) * BALANCE.growthRise : 1)));
+  };
+  showGrowth();
+  let grownThisYear = 0;
   const transit = city.transit?.length ? createTransitView(view, city) : null;
   const legend = transit
     ? createTransitLegend(ui, city.transit!, city.transitName ?? 'Réseau réel', (i) => transit.highlight(i))
@@ -160,7 +167,7 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
   const speak = (lineId: number, fresh: boolean) => {
     const line = game.state.lines.find((l) => l.id === lineId);
     if (!line || !prefs.voices || photo.active() || ui.querySelector('.veil')) return;
-    const voice = makeVoice(city, line, game.stats.perLine.get(line.id), Math.random, fresh);
+    const voice = makeVoice(game.city, line, game.stats.perLine.get(line.id), Math.random, fresh);
     if (voice) voices.show(voice);
   };
   let adviceMonth = -12;
@@ -192,6 +199,9 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
       );
     } else if (e.type === 'event-start' && !e.served) {
       toasts.show(`${e.event.title} commence`, `${e.event.place.name} n'a pas encore d'arrêt tout près. Il est encore temps : la prime vous attend jusqu'à la fin.`, 9);
+    } else if (e.type === 'growth') {
+      grownThisYear += e.added;
+      showGrowth();
     } else if (e.type === 'duel-won') {
       sound.play(e.all ? 'finale' : 'unlock');
       confetti(ui, e.all ? 110 : 50);
@@ -232,6 +242,14 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
         `Le réseau perd ${euros(-e.net)} par mois : le compteur ne démarre que les mois sans déficit. Les lignes à perte sont en rouge dans la liste — allégez-les, ou revenez aux billets le temps d'ajuster.`,
         12,
       );
+    }
+    if (e.type === 'month' && game.state.month % 12 === 0 && grownThisYear >= 50) {
+      toasts.show(
+        `${city.name} grandit grâce à vous`,
+        `${int(grownThisYear)} nouveaux habitants se sont installés cette année près de vos lignes. La ville compte ${int(game.city.grid.pop.reduce((a, b) => a + b, 0))} habitants.`,
+        9,
+      );
+      grownThisYear = 0;
     }
     // de temps en temps, un habitant donne des nouvelles d'une ligne
     if (e.type === 'month' && game.state.month % BALANCE.voiceEveryMonths === 0 && game.state.lines.length > 0) {
