@@ -1,0 +1,67 @@
+import type { Mode } from './types';
+
+export interface ModeBalance {
+  /** rayon desservi autour d'un arrêt, m */
+  radius: number;
+  /** places par véhicule */
+  capacity: number;
+  speedKmh: number;
+  /** attrait du mode : multiplie la demande */
+  speedFactor: number;
+  costKm: number;
+  costStop: number;
+  costVehicle: number;
+  /** entretien mensuel */
+  upkeepVehicle: number;
+  upkeepKm: number;
+  /** voyageurs mensuels du réseau nécessaires pour débloquer le mode */
+  unlockRiders: number;
+}
+
+export interface Balance {
+  startMoney: number;
+  /** durée d'un mois de jeu à vitesse ×1, en secondes */
+  monthSeconds: number;
+  /** temps maximal pris en compte par image, en secondes */
+  maxFrameDt: number;
+  /** trajets mensuels par habitant desservi, quand les destinations sont bien couvertes */
+  tripsPerResident: number;
+  destGain: number;
+  /** part des destinations d'une ligne en correspondance dont on profite */
+  transferShare: number;
+  transferDistM: number;
+  fare: number;
+  /** subvention mensuelle quand toute la population est desservie */
+  subsidyMax: number;
+  refundShare: number;
+  serviceHoursPerMonth: number;
+  /** remplissage moyen d'un véhicule sur un aller-retour, en parts de sa capacité */
+  turnover: number;
+  offMapLinkDistM: number;
+  modes: Record<Mode, ModeBalance>;
+  milestones: number[];
+}
+
+/** Tous les réglages du jeu. Rien d'autre dans le code ne doit contenir de valeur d'équilibrage. */
+export const BALANCE: Balance = {
+  startMoney: 500_000,
+  monthSeconds: 40,
+  maxFrameDt: 0.25,
+  tripsPerResident: 20,
+  destGain: 6,
+  transferShare: 0.3,
+  transferDistM: 150,
+  fare: 1.2,
+  subsidyMax: 60_000,
+  refundShare: 0.5,
+  serviceHoursPerMonth: 450,
+  turnover: 0.5,
+  offMapLinkDistM: 300,
+  modes: {
+    bus: { radius: 350, capacity: 60, speedKmh: 18, speedFactor: 1.0, costKm: 8_000, costStop: 2_000, costVehicle: 25_000, upkeepVehicle: 1_500, upkeepKm: 100, unlockRiders: 0 },
+    tram: { radius: 500, capacity: 200, speedKmh: 22, speedFactor: 1.3, costKm: 64_000, costStop: 16_000, costVehicle: 150_000, upkeepVehicle: 6_000, upkeepKm: 600, unlockRiders: 100_000 },
+    metro: { radius: 700, capacity: 500, speedKmh: 35, speedFactor: 1.7, costKm: 240_000, costStop: 60_000, costVehicle: 400_000, upkeepVehicle: 14_000, upkeepKm: 2_000, unlockRiders: 400_000 },
+    rer: { radius: 1000, capacity: 900, speedKmh: 60, speedFactor: 2.0, costKm: 120_000, costStop: 30_000, costVehicle: 500_000, upkeepVehicle: 18_000, upkeepKm: 1_000, unlockRiders: 1_000_000 },
+  },
+  milestones: [0.25, 0.5, 0.75],
+};

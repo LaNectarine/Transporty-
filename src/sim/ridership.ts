@@ -1,0 +1,77 @@
+import type { CityData } from '../city/types';
+import { BALANCE } from './balance';
+import { lineCells } from './coverage';
+import type { Line, LineStats } from './types';
+
+export interface NetworkStats {
+  perLine: Map<number, LineStats>;
+  totalRiders: number;
+  /** part de la population vivant dans une cellule desservie, 0–1 */
+  servedShare: number;
+}
+
+function near(a: Line, b: Line, dist: number): boolean {
+  return a.stops.some((s) => b.stops.some((t) => Math.hypot(s.x - t.x, s.y - t.y) <= dist));
+}
+
+/** Fréquentation mensuelle de chaque ligne (modèle agrégé, voir le document de conception). */
+export function computeStats(city: CityData, lines: Line[]): NetworkStats {
+  const g = city.grid;
+  const cells = lines.map((l) => lineCells(city, l));
+  const sharers = new Map<number, number>();
+  for (const set of cells) for (const c of set) sharers.set(c, (sharers.get(c) ?? 0) + 1);
+
+  // gares hors carte reliées par chaque ligne de RER
+  const links = lines.map((l) =>
+    l.mode !== 'rer'
+      ? []
+      : city.offMapStations.filter((st) =>
+          l.stops.some((s) => Math.hypot(s.x - st.x, s.y - st.y) <= BALANCE.offMapLinkDistM),
+        ),
+  );
+  const stationSharers = new Map<string, number>();
+  for (const list of links) for (const st of list) stationSharers.set(st.name, (stationSharers.get(st.name) ?? 0) + 1);
+
+  const pop = lines.map((_, i) => {
+    let p = 0;
+    for (const c of cells[i]) p += g.pop[c] / sharers.get(c)!;
+    for (const st of links[i]) p += st.pop / stationSharers.get(st.name)!;
+    return p;
+  });
+  const ownDest = lines.map((_, i) => {
+    let d = 0;
+    for (const c of cells[i]) d += g.dest[c];
+    for (const st of links[i]) d += st.dest;
+    return d;
+  });
+
+  const perLine = new Map<number, LineStats>();
+  let totalRiders = 0;
+  lines.forEach((l, i) => {
+    const m = BALANCE.modes[l.mode];
+    let dest = ownDest[i];
+    lines.forEach((other, j) => {
+      if (j !== i && near(l, other, BALANCE.transferDistM)) dest += BALANCE.transferShare * ownDest[j];
+    });
+    const demand = pop[i] * BALANCE.tripsPerResident * Math.min(1, dest * BALANCE.destGain) * m.speedFactor;
+    const lengthKm = Math.max(0.1, l.lengthM / 1000);
+    const capacity =
+      (l.vehicles * m.capacity * BALANCE.turnover * BALANCE.serviceHoursPerMonth * m.speedKmh) / (2 * lengthKm);
+    const riders = Math.min(demand, capacity);
+    totalRiders += riders;
+    perLine.set(l.id, {
+      demand,
+      capacity,
+      riders,
+      saturated: demand > capacity,
+      popCaptured: pop[i],
+      revenue: riders * BALANCE.fare,
+      upkeep: l.vehicles * m.upkeepVehicle + lengthKm * m.upkeepKm,
+    });
+  });
+
+  const totalPop = g.pop.reduce((s, v) => s + v, 0);
+  let served = 0;
+  for (const c of sharers.keys()) served += g.pop[c];
+  return { perLine, totalRiders, servedShare: totalPop > 0 ? served / totalPop : 0 };
+}
