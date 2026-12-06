@@ -338,6 +338,69 @@ export class Game {
     return { ok: true, lineId };
   }
 
+  /**
+   * Ce que donnerait un arrêt de plus à cet endroit : il s'insère entre les deux arrêts
+   * consécutifs où il allonge le moins le trajet. On paie l'arrêt et l'allongement.
+   */
+  insertPreview(lineId: number, stop: Stop): { index: number; cost: number; path: Pt[]; stops: Stop[]; lengthM: number } | null {
+    const line = this.line(lineId);
+    if (!line) return null;
+    const d = (a: Stop, b: Stop) => Math.hypot(a.x - b.x, a.y - b.y);
+    let index = 1;
+    let best = Infinity;
+    for (let i = 0; i < line.stops.length - 1; i++) {
+      const detour = d(line.stops[i], stop) + d(stop, line.stops[i + 1]) - d(line.stops[i], line.stops[i + 1]);
+      if (detour < best) {
+        best = detour;
+        index = i + 1;
+      }
+    }
+    const stops = [...line.stops.slice(0, index), { x: stop.x, y: stop.y }, ...line.stops.slice(index)];
+    if (!validStops(stops)) return null;
+    const route = this.router.route(line.mode, stops);
+    if (!route) return null;
+    const cost = extendCost(line.mode, Math.max(0, route.lengthM - line.lengthM), 1);
+    return { index, cost, path: route.path, stops, lengthM: route.lengthM };
+  }
+
+  insertStop(lineId: number, stop: Stop): ActionResult {
+    const line = this.line(lineId);
+    if (!line) return { ok: false, reason: 'invalid' };
+    const preview = this.insertPreview(lineId, stop);
+    if (!preview) return { ok: false, reason: 'invalid' };
+    if (!this.canPay(preview.cost)) return { ok: false, reason: 'funds' };
+    this.state.money -= preview.cost;
+    line.stops = preview.stops;
+    line.path = preview.path;
+    line.lengthM = preview.lengthM;
+    this.networkChanged();
+    return { ok: true, lineId };
+  }
+
+  /** Ce que rapporterait le retrait de l'arrêt n° `index` ; null si la ligne n'aurait plus deux arrêts valides. */
+  removePreview(lineId: number, index: number): { refund: number; path: Pt[]; stops: Stop[]; lengthM: number } | null {
+    const line = this.line(lineId);
+    if (!line || !Number.isInteger(index) || index < 0 || index >= line.stops.length) return null;
+    const stops = line.stops.filter((_, i) => i !== index);
+    if (!validStops(stops)) return null;
+    const route = this.router.route(line.mode, stops);
+    if (!route) return null;
+    const saved = extendCost(line.mode, Math.max(0, line.lengthM - route.lengthM), 1);
+    return { refund: Math.round(saved * BALANCE.refundShare), path: route.path, stops, lengthM: route.lengthM };
+  }
+
+  removeStop(lineId: number, index: number): ActionResult {
+    const line = this.line(lineId);
+    const preview = line && this.removePreview(lineId, index);
+    if (!line || !preview) return { ok: false, reason: 'invalid' };
+    this.state.money += preview.refund;
+    line.stops = preview.stops;
+    line.path = preview.path;
+    line.lengthM = preview.lengthM;
+    this.networkChanged();
+    return { ok: true, lineId };
+  }
+
   setVehicles(lineId: number, n: number): ActionResult {
     const line = this.line(lineId);
     if (!line || !Number.isInteger(n) || n < 1) return { ok: false, reason: 'invalid' };

@@ -18,6 +18,8 @@ export function createLinePanel(
     onSelect(lineId: number | null): void;
     onExtend(lineId: number): void;
     onMove(lineId: number): void;
+    onInsert(lineId: number): void;
+    onRemove(lineId: number): void;
     warn(message: string): void;
     /** modes à masquer sur la carte */
     onHidden(modes: ReadonlySet<Mode>): void;
@@ -133,7 +135,7 @@ export function createLinePanel(
     const actions = el('div', 'actions');
     const extend = el('button', '', 'Prolonger');
     extend.addEventListener('click', () => opts.onExtend(line.id));
-    const del = el('button', 'soft-danger wide', confirmDelete.armed() ? `Confirmer (+${euros(refund(line))})` : 'Supprimer');
+    const del = el('button', 'soft-danger wide', confirmDelete.armed() ? `Confirmer (+${euros(refund(line))})` : 'Supprimer la ligne');
     del.addEventListener('click', () => {
       const step = confirmDelete.press();
       if (step === 'armed') render();
@@ -141,7 +143,12 @@ export function createLinePanel(
     });
     const move = el('button', '', 'Déplacer un arrêt', { 'data-action': 'move-stop' });
     move.addEventListener('click', () => opts.onMove(line.id));
-    actions.append(extend, move, del);
+    const insert = el('button', '', 'Ajouter un arrêt', { 'data-action': 'insert-stop' });
+    insert.addEventListener('click', () => opts.onInsert(line.id));
+    const remove = el('button', '', 'Retirer un arrêt', { 'data-action': 'remove-stop' });
+    remove.disabled = line.stops.length <= 2;
+    remove.addEventListener('click', () => opts.onRemove(line.id));
+    actions.append(extend, move, insert, remove, del);
     panel.appendChild(actions);
   };
 

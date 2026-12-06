@@ -356,3 +356,60 @@ describe('déplacer un arrêt', () => {
     expect(events.some((e) => e.type === 'changed')).toBe(true);
   });
 });
+
+describe('ajouter ou retirer un arrêt', () => {
+  const setup = () => {
+    const game = new Game(avenue());
+    const id = game.createLine('bus', [stop(0), stop(4), stop(8)]).lineId!;
+    return { game, id, line: game.state.lines[0] };
+  };
+  const xs = (game: Game) => game.state.lines[0].stops.map((s) => s.x);
+
+  it('insère l’arrêt entre ses deux voisins et ne fait payer que l’arrêt quand le tracé ne change pas', () => {
+    const { game, id } = setup();
+    const money = game.state.money;
+    const preview = game.insertPreview(id, stop(6))!;
+    expect(preview).toMatchObject({ index: 2, cost: BALANCE.modes.bus.costStop, lengthM: 2000 });
+    expect(game.insertStop(id, stop(6)).ok).toBe(true);
+    expect(xs(game)).toEqual([stop(0).x, stop(4).x, stop(6).x, stop(8).x]);
+    expect(game.state.money).toBe(money - BALANCE.modes.bus.costStop);
+    game.insertStop(id, stop(1));
+    expect(xs(game)).toEqual([stop(0).x, stop(1).x, stop(4).x, stop(6).x, stop(8).x]);
+  });
+
+  it('refuse un arrêt collé à un autre, ou trop cher', () => {
+    const { game, id } = setup();
+    expect(game.insertPreview(id, stop(4))).toBeNull();
+    expect(game.insertStop(id, stop(4))).toEqual({ ok: false, reason: 'invalid' });
+    game.state.money = 10;
+    expect(game.insertStop(id, stop(6))).toEqual({ ok: false, reason: 'funds' });
+    expect(xs(game)).toHaveLength(3);
+  });
+
+  it('retire un arrêt du milieu en rendant la moitié de son prix', () => {
+    const { game, id } = setup();
+    const money = game.state.money;
+    expect(game.removePreview(id, 1)).toMatchObject({ refund: BALANCE.modes.bus.costStop * BALANCE.refundShare, lengthM: 2000 });
+    expect(game.removeStop(id, 1).ok).toBe(true);
+    expect(xs(game)).toEqual([stop(0).x, stop(8).x]);
+    expect(game.state.money).toBe(money + BALANCE.modes.bus.costStop * BALANCE.refundShare);
+  });
+
+  it('retirer un terminus raccourcit la ligne et rend aussi une part du tracé', () => {
+    const { game, id } = setup();
+    const preview = game.removePreview(id, 2)!;
+    expect(preview.lengthM).toBe(1000);
+    expect(preview.refund).toBe(Math.round(extendCost('bus', 1000, 1) * BALANCE.refundShare));
+    game.removeStop(id, 2);
+    expect(xs(game)).toEqual([stop(0).x, stop(4).x]);
+  });
+
+  it('garde toujours au moins deux arrêts', () => {
+    const { game, id } = setup();
+    game.removeStop(id, 1);
+    expect(game.removePreview(id, 0)).toBeNull();
+    expect(game.removeStop(id, 0)).toEqual({ ok: false, reason: 'invalid' });
+    expect(game.removeStop(id, 5)).toEqual({ ok: false, reason: 'invalid' });
+    expect(xs(game)).toHaveLength(2);
+  });
+});

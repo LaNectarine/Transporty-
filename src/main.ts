@@ -67,6 +67,8 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
     onSelect: (id) => lines.setSelected(id),
     onExtend: (id) => tool.startExtend(id),
     onMove: (id) => tool.startMove(id),
+    onInsert: (id) => tool.startInsert(id),
+    onRemove: (id) => tool.startRemove(id),
     warn: (message) => toasts.show(message, '', 4),
     onHidden: (modes) => lines.setHidden(modes),
   });
