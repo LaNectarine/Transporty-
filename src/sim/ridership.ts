@@ -40,6 +40,12 @@ export function computeStats(city: CityData, lines: Line[], free = false): Netwo
     for (const st of links[i]) p += st.pop / stationSharers.get(st.name)!;
     return p;
   });
+  const around = lines.map((_, i) => {
+    let p = 0;
+    for (const c of cells[i]) p += g.pop[c];
+    for (const st of links[i]) p += st.pop;
+    return p;
+  });
   const ownDest = lines.map((_, i) => {
     let d = 0;
     for (const c of cells[i]) d += g.dest[c];
@@ -55,7 +61,8 @@ export function computeStats(city: CityData, lines: Line[], free = false): Netwo
     lines.forEach((other, j) => {
       if (j !== i && near(l, other, BALANCE.transferDistM)) dest += BALANCE.transferShare * ownDest[j];
     });
-    const demand = pop[i] * BALANCE.tripsPerResident * Math.min(1, dest * BALANCE.destGain) * m.speedFactor * boost;
+    const destFactor = Math.min(1, dest * BALANCE.destGain);
+    const demand = pop[i] * BALANCE.tripsPerResident * destFactor * m.speedFactor * boost;
     const lengthKm = Math.max(0.1, l.lengthM / 1000);
     const capacity =
       (l.vehicles * m.capacity * BALANCE.turnover * BALANCE.serviceHoursPerMonth * m.speedKmh) / (2 * lengthKm);
@@ -67,6 +74,8 @@ export function computeStats(city: CityData, lines: Line[], free = false): Netwo
       riders,
       saturated: demand > capacity,
       popCaptured: pop[i],
+      popAround: around[i],
+      destFactor,
       revenue: riders * perRider,
       upkeep: l.vehicles * m.upkeepVehicle + lengthKm * m.upkeepKm,
     });

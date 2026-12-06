@@ -3,6 +3,7 @@ import { refund } from '../sim/economy';
 import type { Game } from '../sim/game';
 import type { Mode } from '../sim/types';
 import { createConfirm } from './confirm';
+import { diagnose } from './diagnosis';
 import { el, euros, int, signedEuros } from './dom';
 import { MODE_LABEL, groupLines, shortName } from './lineGroups';
 
@@ -32,6 +33,8 @@ export function createLinePanel(
   parent.append(list, panel);
   let current: number | null = null;
   const confirmDelete = createConfirm();
+  /** le diagnostic reste ouvert d'une ligne à l'autre une fois demandé */
+  let showWhy = false;
 
   const select = (id: number | null) => {
     current = id;
@@ -113,7 +116,38 @@ export function createLinePanel(
       panel.appendChild(r);
     };
     row('Voyageurs / mois', int(stats.riders));
-    row('Solde de la ligne', `${signedEuros(stats.revenue - stats.upkeep)} / mois`, stats.revenue < stats.upkeep ? 'low' : '');
+    const loss = stats.revenue < stats.upkeep;
+    row('Solde de la ligne', `${signedEuros(stats.revenue - stats.upkeep)} / mois`, loss ? 'low' : '');
+    // l'œil sur l'argent : d'où vient ce solde, et ce qui pèse sur la ligne
+    const why = el('button', `why${showWhy ? ' on' : ''}${loss ? ' alert' : ''}`, '🤑', {
+      'data-action': 'why',
+      'aria-expanded': String(showWhy),
+      title: 'Comprendre le solde de cette ligne',
+    });
+    why.addEventListener('click', () => {
+      showWhy = !showWhy;
+      render();
+    });
+    panel.lastElementChild!.querySelector('span')!.after(why);
+    if (showWhy) {
+      const d = diagnose(line, stats, game.state.free.on);
+      const box = el('div', 'diagnosis');
+      const money = (label: string, value: number) => {
+        const r = el('div', 'money');
+        r.append(el('span', '', label), el('b', '', signedEuros(value)));
+        box.appendChild(r);
+      };
+      money(`Recettes (${int(stats.riders)} voy. × ${d.perRider.toFixed(2).replace('.', ',')} €)`, d.revenue);
+      money(`Entretien de ${line.vehicles} véhicule${line.vehicles > 1 ? 's' : ''}`, -d.upkeepVehicles);
+      money('Entretien du tracé', -d.upkeepTrack);
+      if (d.issues.length === 0) box.appendChild(el('p', 'fine', loss ? 'Rien de particulier à signaler.' : 'Rien à signaler : la ligne est bien réglée.'));
+      for (const issue of d.issues) {
+        const item = el('p', 'issue');
+        item.append(el('b', '', issue.title), document.createTextNode(` — ${issue.text}`));
+        box.appendChild(item);
+      }
+      panel.appendChild(box);
+    }
     row('Longueur', `${(line.lengthM / 1000).toFixed(1).replace('.', ',')} km · ${line.stops.length} arrêts`);
     if (stats.saturated) panel.appendChild(el('p', 'note', 'Ligne saturée — ajoutez des véhicules.'));
 

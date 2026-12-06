@@ -786,3 +786,76 @@ button.primary:hover:not(:disabled) {
   font-size: 13px;
   padding: 8px 6px;
 }
+
+/* ---------- diagnostic d'une ligne ---------- */
+.line-panel .row .why {
+  margin: -4px auto -4px 6px;
+  padding: 1px 6px;
+  font-size: 15px;
+  line-height: 1.2;
+  border-radius: 10px;
+}
+
+.line-panel .row .why.alert:not(.on) {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  animation: nudge 2.4s ease-in-out infinite;
+}
+
+@keyframes nudge {
+  50% {
+    transform: scale(1.14);
+  }
+}
+
+.diagnosis {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.55);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 12.5px;
+}
+
+.diagnosis .money {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--ink-soft);
+}
+
+.diagnosis .money b {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.diagnosis p {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.diagnosis .issue {
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.diagnosis .fine {
+  color: var(--ink-soft);
+}
+
+.line-panel {
+  max-height: calc(100% - 210px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  scrollbar-width: thin;
+}
+
+.line-panel .row span,
+.line-panel .row b {
+  white-space: nowrap;
+}
+
+.line-panel {
+  width: 290px;
+}

@@ -25,6 +25,10 @@ export interface LineStats {
   riders: number;
   saturated: boolean;
   popCaptured: number;
+  /** habitants autour des arrêts, avant partage avec les autres lignes */
+  popAround: number;
+  /** part des habitants desservis qui ont une raison de prendre la ligne, 0–1 */
+  destFactor: number;
   revenue: number;
   upkeep: number;
 }
