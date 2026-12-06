@@ -1,0 +1,446 @@
+import type { CityData, Graph, OffMapStation, Pt, RoadClass } from '../../src/city/types';
+
+/** Élément d'une réponse Overpass (`out geom`). */
+export interface OsmElement {
+  type: 'node' | 'way' | 'relation';
+  id: number;
+  tags?: Record<string, string>;
+  lat?: number;
+  lon?: number;
+  nodes?: number[];
+  geometry?: ({ lat: number; lon: number } | null)[];
+  members?: { type: string; role: string; geometry?: ({ lat: number; lon: number } | null)[] }[];
+}
+
+export interface ImportOptions {
+  id: string;
+  name: string;
+  /** point (0, 0) de la carte */
+  origin: { lat: number; lon: number };
+  bbox: { south: number; west: number; north: number; east: number };
+  /** habitants de la commune, répartis sur ses logements */
+  population: number;
+  version: string;
+  /** étiquettes de secours quand les données ne contiennent aucun nom de quartier */
+  fallbackLabels?: { name: string; x: number; y: number }[];
+}
+
+const CELL = 250;
+const M_PER_DEG = 111_195;
+/** Au-delà de cette longueur, une rue reçoit des nœuds intermédiaires pour qu'on puisse y poser des arrêts. */
+const MAX_EDGE = 120;
+
+const ROAD_CLASS: Record<string, RoadClass> = {
+  motorway: 'motorway', motorway_link: 'motorway', trunk: 'motorway', trunk_link: 'motorway',
+  primary: 'primary', primary_link: 'primary',
+  secondary: 'secondary', secondary_link: 'secondary',
+  tertiary: 'tertiary', tertiary_link: 'tertiary',
+  residential: 'residential', unclassified: 'residential', living_street: 'residential',
+  pedestrian: 'residential', busway: 'residential',
+};
+
+/** Hauteur par défaut (m) et part de logements selon le type de bâtiment. */
+const BUILDING_KIND: Record<string, { h: number; homes: number; dest: number }> = {
+  yes: { h: 9, homes: 0.8, dest: 0.15 },
+  apartments: { h: 15, homes: 1, dest: 0 },
+  residential: { h: 12, homes: 1, dest: 0 },
+  house: { h: 6, homes: 1, dest: 0 },
+  detached: { h: 6, homes: 1, dest: 0 },
+  semidetached_house: { h: 6, homes: 1, dest: 0 },
+  terrace: { h: 6, homes: 1, dest: 0 },
+  dormitory: { h: 12, homes: 1, dest: 0.2 },
+  commercial: { h: 9, homes: 0, dest: 1 },
+  retail: { h: 8, homes: 0, dest: 1.3 },
+  office: { h: 15, homes: 0, dest: 1 },
+  industrial: { h: 8, homes: 0, dest: 0.4 },
+  warehouse: { h: 8, homes: 0, dest: 0.2 },
+  university: { h: 12, homes: 0, dest: 1.5 },
+  school: { h: 9, homes: 0, dest: 1 },
+  college: { h: 9, homes: 0, dest: 1 },
+  hospital: { h: 15, homes: 0, dest: 1.5 },
+  public: { h: 12, homes: 0, dest: 1 },
+  civic: { h: 12, homes: 0, dest: 1 },
+  train_station: { h: 12, homes: 0, dest: 3 },
+  hotel: { h: 15, homes: 0, dest: 0.6 },
+  church: { h: 15, homes: 0, dest: 0.2 },
+  garage: { h: 3, homes: 0, dest: 0 },
+  garages: { h: 3, homes: 0, dest: 0 },
+  shed: { h: 3, homes: 0, dest: 0 },
+  roof: { h: 4, homes: 0, dest: 0 },
+  greenhouse: { h: 3, homes: 0, dest: 0 },
+};
+const OTHER_BUILDING = { h: 9, homes: 0, dest: 0.5 };
+
+const r1 = (v: number) => Math.round(v * 10) / 10;
+
+export function project(p: { lat: number; lon: number }, origin: { lat: number; lon: number }): Pt {
+  const k = Math.cos((origin.lat * Math.PI) / 180) * M_PER_DEG;
+  return [(p.lon - origin.lon) * k, (p.lat - origin.lat) * M_PER_DEG];
+}
+
+function area(poly: Pt[]): number {
+  let a = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const [x1, y1] = poly[i];
+    const [x2, y2] = poly[(i + 1) % poly.length];
+    a += x1 * y2 - x2 * y1;
+  }
+  return Math.abs(a) / 2;
+}
+
+function centroid(poly: Pt[]): Pt {
+  let x = 0;
+  let y = 0;
+  for (const p of poly) {
+    x += p[0];
+    y += p[1];
+  }
+  return [x / poly.length, y / poly.length];
+}
+
+function inside(p: Pt, poly: Pt[]): boolean {
+  let hit = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i];
+    const [xj, yj] = poly[j];
+    if (yi > p[1] !== yj > p[1] && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) hit = !hit;
+  }
+  return hit;
+}
+
+/** Indices conservés par Douglas-Peucker (toujours le premier et le dernier). */
+function keptIndices(pts: Pt[], tolerance: number): Set<number> {
+  const keep = new Set<number>([0, pts.length - 1]);
+  const stack: [number, number][] = [[0, pts.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop()!;
+    const [ax, ay] = pts[a];
+    const [bx, by] = pts[b];
+    const len = Math.hypot(bx - ax, by - ay) || 1;
+    let worst = -1;
+    let worstD = tolerance;
+    for (let i = a + 1; i < b; i++) {
+      const d = Math.abs((bx - ax) * (ay - pts[i][1]) - (ax - pts[i][0]) * (by - ay)) / len;
+      if (d > worstD) {
+        worstD = d;
+        worst = i;
+      }
+    }
+    if (worst >= 0) {
+      keep.add(worst);
+      stack.push([a, worst], [worst, b]);
+    }
+  }
+  return keep;
+}
+
+/** Polygone simplifié, sans point de fermeture répété ; null s'il dégénère. */
+function simplePolygon(pts: Pt[], tolerance: number): Pt[] | null {
+  let ring = pts;
+  if (ring.length > 1 && Math.hypot(ring[0][0] - ring[ring.length - 1][0], ring[0][1] - ring[ring.length - 1][1]) < 0.01) {
+    ring = ring.slice(0, -1);
+  }
+  if (ring.length < 3) return null;
+  // on simplifie en deux moitiés pour ne pas dépendre du point de départ
+  const half = Math.floor(ring.length / 2);
+  const a = ring.slice(0, half + 1);
+  const b = [...ring.slice(half), ring[0]];
+  const ka = keptIndices(a, tolerance);
+  const kb = keptIndices(b, tolerance);
+  const out: Pt[] = [];
+  a.forEach((p, i) => ka.has(i) && i < a.length - 1 && out.push(p));
+  b.forEach((p, i) => kb.has(i) && i < b.length - 1 && out.push(p));
+  return out.length >= 3 ? out.map(([x, y]) => [r1(x), r1(y)] as Pt) : null;
+}
+
+function ribbon(line: Pt[], width: number): Pt[] {
+  const left: Pt[] = [];
+  const right: Pt[] = [];
+  for (let i = 0; i < line.length; i++) {
+    const a = line[Math.max(0, i - 1)];
+    const b = line[Math.min(line.length - 1, i + 1)];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const nx = (-(b[1] - a[1]) / len) * (width / 2);
+    const ny = ((b[0] - a[0]) / len) * (width / 2);
+    left.push([r1(line[i][0] + nx), r1(line[i][1] + ny)]);
+    right.push([r1(line[i][0] - nx), r1(line[i][1] - ny)]);
+  }
+  return left.concat(right.reverse());
+}
+
+/** Recoud des tronçons en anneaux fermés (limites administratives, plans d'eau en plusieurs morceaux). */
+function joinRings(parts: Pt[][]): Pt[][] {
+  const same = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.5;
+  const rings: Pt[][] = [];
+  const pool = parts.filter((p) => p.length >= 2).map((p) => [...p]);
+  while (pool.length) {
+    let ring = pool.pop()!;
+    let grew = true;
+    while (!same(ring[0], ring[ring.length - 1]) && grew) {
+      grew = false;
+      for (let i = 0; i < pool.length; i++) {
+        const part = pool[i];
+        const end = ring[ring.length - 1];
+        if (same(part[0], end)) ring = ring.concat(part.slice(1));
+        else if (same(part[part.length - 1], end)) ring = ring.concat([...part].reverse().slice(1));
+        else continue;
+        pool.splice(i, 1);
+        grew = true;
+        break;
+      }
+    }
+    if (ring.length >= 4 && same(ring[0], ring[ring.length - 1])) rings.push(ring);
+  }
+  return rings;
+}
+
+interface RawEdge {
+  a: number;
+  b: number;
+  cls?: RoadClass;
+}
+
+/** Graphe à partir de voies OSM : les nœuds partagés deviennent des carrefours. */
+function buildGraph(
+  ways: { nodes: number[]; pts: Pt[]; cls?: RoadClass }[],
+  inBounds: (p: Pt) => boolean,
+): Graph {
+  const uses = new Map<number, number>();
+  for (const w of ways) for (const id of w.nodes) uses.set(id, (uses.get(id) ?? 0) + 1);
+
+  const index = new Map<number, number>();
+  const nodes: Pt[] = [];
+  const edges: RawEdge[] = [];
+  const seen = new Set<string>();
+  const nodeFor = (id: number, p: Pt) => {
+    let i = index.get(id);
+    if (i === undefined) {
+      i = nodes.length;
+      nodes.push([r1(p[0]), r1(p[1])]);
+      index.set(id, i);
+    }
+    return i;
+  };
+  const link = (a: number, b: number, cls?: RoadClass) => {
+    if (a === b) return;
+    const k = a < b ? `${a}-${b}` : `${b}-${a}`;
+    if (seen.has(k)) return;
+    seen.add(k);
+    edges.push(cls ? { a, b, cls } : { a, b });
+  };
+
+  for (const w of ways) {
+    const shape = keptIndices(w.pts, 3);
+    let prev: { i: number; p: Pt } | null = null;
+    for (let k = 0; k < w.pts.length; k++) {
+      const p = w.pts[k];
+      if (!inBounds(p)) {
+        prev = null;
+        continue;
+      }
+      const junction = (uses.get(w.nodes[k]) ?? 0) > 1;
+      if (!junction && !shape.has(k) && prev && k < w.pts.length - 1 && inBounds(w.pts[k + 1])) continue;
+      const i = nodeFor(w.nodes[k], p);
+      if (prev) {
+        // découpe des longs tronçons
+        const len = Math.hypot(p[0] - prev.p[0], p[1] - prev.p[1]);
+        const pieces = Math.max(1, Math.ceil(len / MAX_EDGE));
+        let from = prev.i;
+        for (let s = 1; s < pieces; s++) {
+          const t = s / pieces;
+          const mid = nodes.length;
+          nodes.push([r1(prev.p[0] + (p[0] - prev.p[0]) * t), r1(prev.p[1] + (p[1] - prev.p[1]) * t)]);
+          link(from, mid, w.cls);
+          from = mid;
+        }
+        link(from, i, w.cls);
+      }
+      prev = { i, p };
+    }
+  }
+  return largestComponent({ nodes, edges });
+}
+
+function largestComponent(g: Graph): Graph {
+  const parent = g.nodes.map((_, i) => i);
+  const find = (i: number): number => {
+    while (parent[i] !== i) {
+      parent[i] = parent[parent[i]];
+      i = parent[i];
+    }
+    return i;
+  };
+  for (const e of g.edges) parent[find(e.a)] = find(e.b);
+  const size = new Map<number, number>();
+  for (const e of g.edges) size.set(find(e.a), (size.get(find(e.a)) ?? 0) + 1);
+  let root = -1;
+  let max = 0;
+  for (const [k, v] of size) {
+    if (v > max) {
+      max = v;
+      root = k;
+    }
+  }
+  const remap = new Map<number, number>();
+  const nodes: Pt[] = [];
+  g.nodes.forEach((p, i) => {
+    if (find(i) === root) {
+      remap.set(i, nodes.length);
+      nodes.push(p);
+    }
+  });
+  const edges = g.edges
+    .filter((e) => remap.has(e.a) && remap.has(e.b))
+    .map((e) => ({ ...e, a: remap.get(e.a)!, b: remap.get(e.b)! }));
+  return { nodes, edges };
+}
+
+function parseHeight(tags: Record<string, string>, fallback: number): number {
+  const h = parseFloat((tags.height ?? '').replace(',', '.'));
+  if (Number.isFinite(h) && h > 0) return h;
+  const levels = parseFloat(tags['building:levels'] ?? '');
+  if (Number.isFinite(levels) && levels > 0) return levels * 3;
+  return fallback;
+}
+
+export function buildCity(sources: OsmElement[][], opts: ImportOptions): CityData {
+  const xy = (p: { lat: number; lon: number }) => project(p, opts.origin);
+  const [minX, minY] = xy({ lat: opts.bbox.south, lon: opts.bbox.west });
+  const [maxX, maxY] = xy({ lat: opts.bbox.north, lon: opts.bbox.east });
+  const bounds = { minX: Math.floor(minX), minY: Math.floor(minY), maxX: Math.ceil(maxX), maxY: Math.ceil(maxY) };
+  const inBounds = (p: Pt) => p[0] >= bounds.minX && p[0] <= bounds.maxX && p[1] >= bounds.minY && p[1] <= bounds.maxY;
+  const geom = (g?: ({ lat: number; lon: number } | null)[]) =>
+    (g ?? []).filter((p): p is { lat: number; lon: number } => !!p).map(xy);
+
+  // un même élément peut figurer dans plusieurs fichiers (tuiles qui se chevauchent)
+  const seen = new Set<string>();
+  const elements: OsmElement[] = [];
+  for (const source of sources) {
+    for (const e of source) {
+      const k = `${e.type}${e.id}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      elements.push(e);
+    }
+  }
+
+  const roadWays: { nodes: number[]; pts: Pt[]; cls?: RoadClass }[] = [];
+  const railWays: { nodes: number[]; pts: Pt[] }[] = [];
+  const water: Pt[][] = [];
+  const parks: Pt[][] = [];
+  const communeParts: Pt[][] = [];
+  const labels: { name: string; x: number; y: number }[] = [];
+  const rawBuildings: { poly: Pt[]; tags: Record<string, string> }[] = [];
+
+  const pushPolygon = (into: Pt[][], pts: Pt[], minArea: number) => {
+    const poly = simplePolygon(pts, 2);
+    if (poly && area(poly) >= minArea && poly.some(inBounds)) into.push(poly);
+  };
+
+  for (const e of elements) {
+    const t = e.tags ?? {};
+    if (e.type === 'node') {
+      if (t.place && t.name && e.lat !== undefined && e.lon !== undefined) {
+        const [x, y] = xy({ lat: e.lat, lon: e.lon });
+        if (inBounds([x, y])) labels.push({ name: t.name, x: r1(x), y: r1(y) });
+      }
+      continue;
+    }
+    if (e.type === 'relation') {
+      const outers = (e.members ?? []).filter((m) => m.role === 'outer').map((m) => geom(m.geometry));
+      if (t.boundary === 'administrative') communeParts.push(...outers);
+      else if (t.natural === 'water') for (const ring of joinRings(outers)) pushPolygon(water, ring, 150);
+      else if (t.building) for (const ring of joinRings(outers)) rawBuildings.push({ poly: ring, tags: t });
+      continue;
+    }
+    const pts = geom(e.geometry);
+    if (pts.length < 2) continue;
+    if (t.building) rawBuildings.push({ poly: pts, tags: t });
+    else if (t.highway) {
+      const cls = ROAD_CLASS[t.highway];
+      if (cls && e.nodes && e.nodes.length === pts.length && t.area !== 'yes') roadWays.push({ nodes: e.nodes, pts, cls });
+    } else if (t.railway === 'rail') {
+      if (!t.service && e.nodes && e.nodes.length === pts.length) railWays.push({ nodes: e.nodes, pts });
+    } else if (t.natural === 'water') pushPolygon(water, pts, 150);
+    else if (t.waterway === 'river' || t.waterway === 'canal') {
+      const line = [...keptIndices(pts, 2)].sort((a, b) => a - b).map((i) => pts[i]);
+      if (line.some(inBounds)) water.push(ribbon(line, t.waterway === 'river' ? 22 : 8));
+    } else if (t.leisure === 'park' || t.leisure === 'garden' || t.leisure === 'dog_park') pushPolygon(parks, pts, 400);
+    else if (t.landuse === 'forest' || t.landuse === 'meadow' || t.landuse === 'grass' || t.landuse === 'recreation_ground') {
+      pushPolygon(parks, pts, 1500);
+    }
+  }
+
+  const roads = buildGraph(roadWays, inBounds);
+  const rails = buildGraph(railWays, inBounds);
+
+  // --- bâtiments et grilles ----------------------------------------------
+  const commune = joinRings(communeParts);
+  const inCommune = (p: Pt) => commune.length === 0 || commune.some((ring) => inside(p, ring));
+  const cols = Math.ceil((bounds.maxX - bounds.minX) / CELL);
+  const rows = Math.ceil((bounds.maxY - bounds.minY) / CELL);
+  const homes = new Array<number>(cols * rows).fill(0);
+  const homesInCommune = new Array<number>(cols * rows).fill(0);
+  const dest = new Array<number>(cols * rows).fill(0);
+  const buildings: { poly: Pt[]; h: number }[] = [];
+  for (const b of rawBuildings) {
+    const poly = simplePolygon(b.poly, 1.2);
+    if (!poly) continue;
+    const footprint = area(poly);
+    const c = centroid(poly);
+    if (footprint < 30 || !inBounds(c)) continue;
+    const kind = BUILDING_KIND[b.tags.building] ?? OTHER_BUILDING;
+    const h = Math.min(80, Math.max(3, Math.round(parseHeight(b.tags, kind.h))));
+    buildings.push({ poly, h });
+    const floor = footprint * Math.max(1, Math.round(h / 3));
+    const cell = Math.floor((c[1] - bounds.minY) / CELL) * cols + Math.floor((c[0] - bounds.minX) / CELL);
+    (inCommune(c) ? homesInCommune : homes)[cell] += floor * kind.homes;
+    dest[cell] += floor * kind.dest;
+  }
+  // la commune totalise `population` ; les communes voisines reçoivent la même densité par m² de logement
+  const communeFloor = homesInCommune.reduce((s, v) => s + v, 0);
+  const rate = communeFloor > 0 ? opts.population / communeFloor : 0;
+  const pop = homesInCommune.map((v) => Math.round(v * rate));
+  if (communeFloor > 0) {
+    let biggest = 0;
+    pop.forEach((v, i) => v > pop[biggest] && (biggest = i));
+    pop[biggest] += opts.population - pop.reduce((s, v) => s + v, 0);
+  }
+  homes.forEach((v, i) => (pop[i] += Math.round(v * rate)));
+  const destTotal = dest.reduce((s, v) => s + v, 0);
+  if (destTotal > 0) for (let i = 0; i < dest.length; i++) dest[i] /= destTotal;
+
+  // --- gares hors carte : là où les voies quittent la carte, à l'ouest et à l'est ----
+  const offMapStations: OffMapStation[] = [];
+  if (rails.nodes.length > 1) {
+    const degree = new Array<number>(rails.nodes.length).fill(0);
+    for (const e of rails.edges) {
+      degree[e.a]++;
+      degree[e.b]++;
+    }
+    const ends = rails.nodes.filter((_, i) => degree[i] === 1);
+    const pool = ends.length >= 2 ? ends : rails.nodes;
+    const west = pool.reduce((a, b) => (b[0] < a[0] ? b : a));
+    const east = pool.reduce((a, b) => (b[0] > a[0] ? b : a));
+    offMapStations.push(
+      { name: 'vers Sète', x: west[0], y: west[1], pop: 40_000, dest: 0.06 },
+      { name: 'vers Nîmes', x: east[0], y: east[1], pop: 60_000, dest: 0.1 },
+    );
+  }
+
+  return {
+    id: opts.id,
+    name: opts.name,
+    provisional: false,
+    version: opts.version,
+    bounds,
+    buildings,
+    roads,
+    rails,
+    water,
+    parks,
+    grid: { cell: CELL, cols, rows, originX: bounds.minX, originY: bounds.minY, pop, dest },
+    offMapStations,
+    labels: labels.length ? labels : (opts.fallbackLabels ?? []),
+  };
+}

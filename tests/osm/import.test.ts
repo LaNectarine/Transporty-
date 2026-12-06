@@ -1,0 +1,138 @@
+import { describe, expect, it } from 'vitest';
+import { validateCity } from '../../src/city/load';
+import { buildCity, project, type OsmElement } from '../../tools/osm/import';
+
+// Petit monde autour de l'origine (43.6, 3.88) : 0,001° de latitude ≈ 111 m, de longitude ≈ 80,6 m.
+const ORIGIN = { lat: 43.6, lon: 3.88 };
+const BBOX = { south: 43.59, west: 3.868, north: 43.61, east: 3.892 }; // ≈ 1,9 × 2,2 km
+const at = (dy: number, dx: number) => ({ lat: ORIGIN.lat + dy / 111_195, lon: ORIGIN.lon + dx / 80_525 });
+
+let nextId = 1000;
+function way(tags: Record<string, string>, pts: [number, number][], nodes?: number[]): OsmElement {
+  return {
+    type: 'way', id: nextId++, tags,
+    nodes: nodes ?? pts.map(() => nextId++),
+    geometry: pts.map(([x, y]) => at(y, x)),
+  };
+}
+const square = (cx: number, cy: number, half: number): [number, number][] => [
+  [cx - half, cy - half], [cx + half, cy - half], [cx + half, cy + half], [cx - half, cy + half], [cx - half, cy - half],
+];
+const closed = (tags: Record<string, string>, pts: [number, number][]) => {
+  const ids = pts.slice(0, -1).map(() => nextId++);
+  return way(tags, pts, [...ids, ids[0]]);
+};
+
+const elements: OsmElement[] = [
+  // deux rues qui se croisent au nœud 1 (origine)
+  way({ highway: 'primary' }, [[-400, 0], [0, 0], [400, 0]], [10, 1, 11]),
+  way({ highway: 'residential' }, [[0, -300], [0, 0], [0, 300]], [12, 1, 13]),
+  way({ highway: 'tertiary_link' }, [[400, 0], [400, 200]], [11, 14]),
+  way({ highway: 'footway' }, [[-400, 50], [400, 50]]),
+  way({ highway: 'service' }, [[0, 300], [100, 300]], [13, 15]),
+  way({ highway: 'motorway' }, [[-400, 0], [-400, -300]], [10, 16]),
+  // un bout de rue isolé, à écarter
+  way({ highway: 'residential' }, [[700, 700], [750, 700]]),
+  // voie ferrée traversant toute la carte, et une voie de service à ignorer
+  way({ railway: 'rail' }, [[-960, -200], [0, -150], [960, -100]], [20, 21, 22]),
+  way({ railway: 'rail', service: 'yard' }, [[0, -150], [50, -100]], [21, 23]),
+  way({ railway: 'tram' }, [[-400, 20], [400, 20]]),
+  // eau et parcs
+  closed({ natural: 'water' }, square(-600, 600, 60)),
+  way({ waterway: 'river' }, [[-900, 900], [900, 800]]),
+  way({ waterway: 'stream' }, [[-900, -900], [900, -900]]),
+  closed({ leisure: 'park' }, square(500, -500, 80)),
+  closed({ landuse: 'grass' }, square(300, 300, 5)), // trop petit
+  // bâtiments : un immeuble dans la commune, une maison dans la commune, un commerce hors commune
+  closed({ building: 'apartments', 'building:levels': '5' }, square(100, 100, 10)),
+  closed({ building: 'yes' }, square(-100, 100, 10)),
+  closed({ building: 'retail', height: '12 m' }, square(700, 100, 20)),
+  closed({ building: 'shed' }, square(-200, -200, 2)), // minuscule, à écarter
+  // limite de la commune : la moitié ouest de la carte, en deux tronçons à recoudre
+  {
+    type: 'relation', id: 1, tags: { boundary: 'administrative', admin_level: '8', name: 'Testville' },
+    members: [
+      { type: 'way', role: 'outer', geometry: [at(-1000, -900), at(-1000, 400), at(1000, 400)] },
+      { type: 'way', role: 'outer', geometry: [at(-1000, -900), at(1000, -900), at(1000, 400)] },
+    ],
+  },
+  { type: 'node', id: 2, lat: at(250, 150).lat, lon: at(250, 150).lon, tags: { place: 'suburb', name: 'Les Tests' } },
+];
+
+const city = buildCity([elements], {
+  id: 'testville', name: 'Testville', origin: ORIGIN, bbox: BBOX, population: 10_000, version: 'osm-test',
+});
+const sum = (a: number[]) => a.reduce((s, v) => s + v, 0);
+const hasNode = (x: number, y: number) => city.roads.nodes.some(([nx, ny]) => Math.hypot(nx - x, ny - y) < 1);
+
+describe('import OpenStreetMap', () => {
+  it('projette en mètres autour de la Comédie', () => {
+    const [x, y] = project(at(100, 250), ORIGIN);
+    expect(x).toBeCloseTo(250, 0);
+    expect(y).toBeCloseTo(100, 0);
+  });
+
+  it('produit une ville valide, non provisoire, avec ses bornes', () => {
+    expect(() => validateCity(city)).not.toThrow();
+    expect(city.provisional).toBe(false);
+    expect(city.version).toBe('osm-test');
+    expect(city.bounds.minX).toBeCloseTo(-966, -1);
+    expect(city.bounds.maxY).toBeCloseTo(1112, -1);
+  });
+
+  it('relie les rues par leurs nœuds communs et classe les voies', () => {
+    expect(hasNode(0, 0)).toBe(true);
+    const origin = city.roads.nodes.findIndex(([x, y]) => Math.hypot(x, y) < 1);
+    const around = city.roads.edges.filter((e) => e.a === origin || e.b === origin);
+    expect(around.length).toBe(4);
+    expect(new Set(around.map((e) => e.cls))).toEqual(new Set(['primary', 'residential']));
+    expect(city.roads.edges.some((e) => e.cls === 'tertiary')).toBe(true);
+    expect(city.roads.edges.some((e) => e.cls === 'motorway')).toBe(true);
+  });
+
+  it('écarte chemins piétons, voies de service et bouts de rue isolés', () => {
+    expect(hasNode(-400, 50)).toBe(false);
+    expect(hasNode(100, 300)).toBe(false);
+    expect(hasNode(700, 700)).toBe(false);
+  });
+
+  it("ajoute des nœuds sur les longues rues pour qu'on puisse y poser des arrêts", () => {
+    for (const e of city.roads.edges) {
+      const [ax, ay] = city.roads.nodes[e.a];
+      const [bx, by] = city.roads.nodes[e.b];
+      expect(Math.hypot(ax - bx, ay - by)).toBeLessThanOrEqual(121);
+    }
+  });
+
+  it('garde les voies ferrées principales et crée une gare hors carte à chaque sortie', () => {
+    expect(city.rails.nodes.some(([x, y]) => Math.hypot(x - 50, y + 100) < 1)).toBe(false);
+    expect(city.offMapStations.map((s) => s.name)).toEqual(['vers Sète', 'vers Nîmes']);
+    expect(city.offMapStations[0].x).toBeLessThan(-900);
+    expect(city.offMapStations[1].x).toBeGreaterThan(900);
+  });
+
+  it("garde plans d'eau, rivières et parcs assez grands", () => {
+    expect(city.water.length).toBe(2); // le bassin et la rivière, pas le ruisseau
+    expect(city.parks.length).toBe(1);
+  });
+
+  it('donne une hauteur aux bâtiments et écarte les minuscules', () => {
+    expect(city.buildings.map((b) => b.h).sort((a, b) => a - b)).toEqual([9, 12, 15]);
+    for (const b of city.buildings) expect(b.poly.length).toBe(4);
+  });
+
+  it('répartit la population de la commune sur ses logements, et les destinations sur les commerces', () => {
+    const g = city.grid;
+    const cell = (x: number, y: number) =>
+      Math.floor((y - g.originY) / 250) * g.cols + Math.floor((x - g.originX) / 250);
+    const inCommune = g.pop[cell(100, 100)] + (cell(-100, 100) === cell(100, 100) ? 0 : g.pop[cell(-100, 100)]);
+    expect(inCommune).toBe(10_000);
+    expect(g.pop[cell(700, 100)]).toBe(0);
+    expect(Math.abs(sum(g.dest) - 1)).toBeLessThan(1e-9);
+    expect(g.dest[cell(700, 100)]).toBeGreaterThan(0.5);
+  });
+
+  it('reprend les noms de quartier', () => {
+    expect(city.labels).toEqual([{ name: 'Les Tests', x: expect.closeTo(150, 0), y: expect.closeTo(250, 0) }]);
+  });
+});

@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "gen:city": "tsx tools/placeholder/write.ts",
-    "e2e": "node tests/e2e/smoke.mjs"
+    "e2e": "node tests/e2e/smoke.mjs",
+    "import:city": "tsx tools/osm/write.ts"
   },
   "dependencies": {
     "three": "^0.187.0"
