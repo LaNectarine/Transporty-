@@ -2,6 +2,7 @@ import type { CityData, Pt } from '../city/types';
 import { BALANCE } from './balance';
 import { buildCost, extendCost, monthlyBalance, refund } from './economy';
 import { duel, type Round, type RoundId } from './duel';
+import { eventActive, newEventsState, scheduleEvent, servesEvent, type CityEvent, type EventsState } from './events';
 import { generateRequest, isSatisfied, newRequestsState, type Request, type RequestsState } from './requests';
 import { computeStats, type NetworkStats } from './ridership';
 import { createRouter, pathLength, type Router } from './routing';
@@ -30,6 +31,7 @@ export interface GameState {
   requests: RequestsState;
   /** manches du duel avec le réseau réel déjà remportées (le badge reste acquis) */
   duel: RoundId[];
+  events: EventsState;
 }
 
 export type GameEvent =
@@ -41,6 +43,10 @@ export type GameEvent =
   | { type: 'request-new'; request: Request }
   | { type: 'request-done'; request: Request }
   | { type: 'duel-won'; round: Round; all: boolean }
+  | { type: 'event-new'; event: CityEvent }
+  | { type: 'event-start'; event: CityEvent; served: boolean }
+  | { type: 'event-served'; event: CityEvent }
+  | { type: 'event-end'; event: CityEvent }
   | { type: 'completed' }
   | { type: 'changed' };
 
@@ -81,6 +87,7 @@ export function newGameState(cityId: string, cityVersion = ''): GameState {
     free: { offered: false, on: false, months: 0, done: false },
     requests: newRequestsState(),
     duel: [],
+    events: newEventsState(),
   };
 }
 
@@ -110,8 +117,9 @@ export class Game {
     this.state.free ??= { offered: false, on: false, months: 0, done: false };
     this.state.requests ??= newRequestsState();
     this.state.duel ??= [];
+    this.state.events ??= newEventsState();
     this.router = createRouter(city);
-    this.stats = computeStats(city, this.state.lines, this.state.free.on);
+    this.stats = this.compute(this.state.lines);
   }
 
   on(cb: (e: GameEvent) => void): () => void {
@@ -123,8 +131,23 @@ export class Game {
     for (const cb of this.listeners) cb(e);
   }
 
+  private compute(lines: Line[]): NetworkStats {
+    const ev = this.state.events.current;
+    return computeStats(this.city, lines, this.state.free.on, eventActive(ev, this.state.month) ? ev.place : null);
+  }
+
+  /** Verse la prime de l'événement en cours dès que son lieu est desservi. */
+  private payEvent(): void {
+    const ev = this.state.events.current;
+    if (!eventActive(ev, this.state.month) || ev.paid || !servesEvent(this.state.lines, ev)) return;
+    ev.paid = true;
+    this.state.money += ev.reward;
+    this.emit({ type: 'event-served', event: ev });
+  }
+
   private networkChanged(): void {
-    this.stats = computeStats(this.city, this.state.lines, this.state.free.on);
+    this.stats = this.compute(this.state.lines);
+    this.payEvent();
     // les demandes que le réseau vient de satisfaire sont récompensées sur-le-champ
     const r = this.state.requests;
     const granted = r.active.filter((req) => isSatisfied(this.state.lines, req, this.city));
@@ -218,6 +241,31 @@ export class Game {
         this.emit({ type: 'request-new', request });
       }
     }
+    const ev = s.events;
+    if (ev.current && s.month >= ev.current.end) {
+      const event = ev.current;
+      ev.current = null;
+      ev.done += 1;
+      ev.nextAt = s.month + BALANCE.events.gapMonths;
+      this.stats = this.compute(s.lines);
+      this.emit({ type: 'event-end', event });
+      this.emit({ type: 'changed' });
+    } else if (ev.current && s.month === ev.current.start) {
+      this.stats = this.compute(s.lines);
+      this.emit({ type: 'event-start', event: ev.current, served: servesEvent(s.lines, ev.current) });
+      this.payEvent();
+      this.emit({ type: 'changed' });
+    } else if (!ev.current && s.month >= ev.nextAt) {
+      const event = scheduleEvent(this.city, ev, s.month);
+      if (event) {
+        ev.current = event;
+        ev.nextId += 1;
+        this.emit({ type: 'event-new', event });
+        this.emit({ type: 'changed' });
+      } else {
+        ev.nextAt = s.month + 12;
+      }
+    }
     const f = s.free;
     if (!f.offered && s.unlocked.includes('rer') && this.stats.servedShare >= BALANCE.free.unlockShare) {
       f.offered = true;
@@ -246,7 +294,7 @@ export class Game {
     const route = this.router.route(mode, stops);
     if (!route) return null;
     const draft: Line = { id: -1, name: '', mode, color: '', stops, path: route.path, lengthM: route.lengthM, vehicles: 1 };
-    const stats = computeStats(this.city, [...this.state.lines, draft], this.state.free.on);
+    const stats = this.compute([...this.state.lines, draft]);
     return {
       cost: buildCost(mode, route.lengthM, stops.length, 1),
       popCaptured: Math.round(stats.perLine.get(-1)!.popCaptured),

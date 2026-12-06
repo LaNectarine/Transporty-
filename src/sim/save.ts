@@ -57,6 +57,20 @@ function isState(s: unknown): s is GameState {
             (q.kind !== 'direct' || MODES.includes(q.mode!)),
         ))) &&
     (st.duel === undefined || (Array.isArray(st.duel) && st.duel.every((d) => typeof d === 'string'))) &&
+    (st.events === undefined ||
+      (!!st.events &&
+        Number.isInteger(st.events.nextAt) &&
+        Number.isInteger(st.events.nextId) &&
+        Number.isInteger(st.events.seed) &&
+        (st.events.current === null ||
+          (!!st.events.current &&
+            typeof st.events.current.title === 'string' &&
+            !!st.events.current.place &&
+            Number.isFinite(st.events.current.place.x) &&
+            Number.isFinite(st.events.current.place.y) &&
+            Number.isInteger(st.events.current.start) &&
+            Number.isInteger(st.events.current.end) &&
+            Number.isFinite(st.events.current.reward))))) &&
     (st.free === undefined ||
       (!!st.free &&
         typeof st.free.offered === 'boolean' &&

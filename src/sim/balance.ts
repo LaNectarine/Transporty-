@@ -78,6 +78,8 @@ export interface Balance {
     /** `serve` : [fixe, par habitant] */
     reward: { link: [number, number]; tram: [number, number]; metro: [number, number]; rer: number; serve: [number, number] };
   };
+  /** Événements en ville : premier mois possible, délai d'annonce, pause entre deux, rayon de desserte, surcroît de demande, prime de base. */
+  events: { firstMonth: number; announceMonths: number; gapMonths: number; radiusM: number; boost: number; reward: number };
   /** Gratuité : l'objectif de fin de partie. */
   free: {
     /** part d'habitants desservis à partir de laquelle elle est proposée (il faut aussi le RER) */
@@ -134,5 +136,6 @@ export const BALANCE: Balance = {
     activityZones: 8,
     reward: { link: [20_000, 8], tram: [80_000, 25], metro: [250_000, 80], rer: 400_000, serve: [15_000, 4] },
   },
+  events: { firstMonth: 5, announceMonths: 3, gapMonths: 4, radiusM: 400, boost: 1.3, reward: 60_000 },
   free: { unlockShare: 0.75, compensation: 0.35, demandBoost: 1.25, monthsToWin: 12 },
 };

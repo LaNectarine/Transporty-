@@ -1229,3 +1229,16 @@ button.primary:hover:not(:disabled) {
 .prefs {
   flex-direction: column-reverse;
 }
+
+/* ---------- événements en ville ---------- */
+.request.event {
+  box-shadow: inset 0 0 0 1.5px rgba(197, 111, 208, 0.45);
+}
+
+.request.event.live {
+  box-shadow: inset 0 0 0 2px rgba(197, 111, 208, 0.9);
+}
+
+.request.event .reward {
+  color: #a04fae;
+}

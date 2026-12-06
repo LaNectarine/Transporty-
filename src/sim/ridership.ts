@@ -15,7 +15,13 @@ function near(a: Line, b: Line, dist: number): boolean {
 }
 
 /** Fréquentation mensuelle de chaque ligne (modèle agrégé, voir le document de conception). */
-export function computeStats(city: CityData, lines: Line[], free = false): NetworkStats {
+export function computeStats(
+  city: CityData,
+  lines: Line[],
+  free = false,
+  /** événement en cours : les lignes qui s'arrêtent près du lieu attirent plus de monde */
+  event: { x: number; y: number } | null = null,
+): NetworkStats {
   const perRider = free ? BALANCE.free.compensation : BALANCE.fare;
   const boost = free ? BALANCE.free.demandBoost : 1;
   const g = city.grid;
@@ -67,7 +73,9 @@ export function computeStats(city: CityData, lines: Line[], free = false): Netwo
       if (j !== i && near(l, other, BALANCE.transferDistM)) dest += BALANCE.transferShare * ownDest[j];
     });
     const destFactor = Math.min(1, dest * BALANCE.destGain);
-    const demand = pop[i] * BALANCE.tripsPerResident * destFactor * m.speedFactor * boost;
+    const festive =
+      !!event && l.stops.some((s) => Math.hypot(s.x - event.x, s.y - event.y) <= BALANCE.events.radiusM);
+    const demand = pop[i] * BALANCE.tripsPerResident * destFactor * m.speedFactor * boost * (festive ? BALANCE.events.boost : 1);
     const lengthKm = Math.max(0.1, l.lengthM / 1000);
     const capacity =
       (l.vehicles * m.capacity * BALANCE.turnover * BALANCE.serviceHoursPerMonth * m.speedKmh) / (2 * lengthKm);

@@ -143,6 +143,7 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
   createRequestsPanel(ui, game, {
     onHover: (id) => markers.highlight(id),
     onShow: (req) => view.rig.frame([req.a, req.b].filter((p) => !!p).map((p) => [p.x, p.y])),
+    onShowEvent: (ev) => view.rig.frame([[ev.place.x - 600, ev.place.y - 600], [ev.place.x + 600, ev.place.y + 600]]),
   });
 
   // clic sur une ligne de la carte quand aucun outil n'est en main
@@ -179,6 +180,18 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
     } else if (e.type === 'request-done') {
       sound.play('reward');
       confetti(ui, 24);
+    } else if (e.type === 'event-served') {
+      sound.play('reward');
+      confetti(ui, 30);
+      toasts.show(`${e.event.title} : merci !`, `${e.event.place.name} est desservi pendant l'événement. Prime de ${euros(e.event.reward)}.`, 8);
+    } else if (e.type === 'event-new') {
+      toasts.show(
+        `Bientôt : ${e.event.title}`,
+        `${e.event.place.name}, dans ${e.event.start - game.state.month} mois. Un arrêt tout près, et vous toucherez ${euros(e.event.reward)} — rien d'obligatoire.`,
+        10,
+      );
+    } else if (e.type === 'event-start' && !e.served) {
+      toasts.show(`${e.event.title} commence`, `${e.event.place.name} n'a pas encore d'arrêt tout près. Il est encore temps : la prime vous attend jusqu'à la fin.`, 9);
     } else if (e.type === 'duel-won') {
       sound.play(e.all ? 'finale' : 'unlock');
       confetti(ui, e.all ? 110 : 50);
