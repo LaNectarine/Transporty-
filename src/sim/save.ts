@@ -78,3 +78,22 @@ export function clearGame(storage: Storage, cityId: string): void {
     // rien à faire
   }
 }
+
+/**
+ * Enveloppe un stockage auquel l'accès même peut être refusé (navigation privée, page intégrée) :
+ * il se comporte alors comme un stockage vide.
+ */
+export function safeStorage(get: () => Storage): Storage {
+  const attempt = <T>(fn: (s: Storage) => T, fallback: T): T => {
+    try {
+      return fn(get());
+    } catch {
+      return fallback;
+    }
+  };
+  return {
+    getItem: (k) => attempt((s) => s.getItem(k), null),
+    setItem: (k, v) => attempt((s) => s.setItem(k, v), undefined),
+    removeItem: (k) => attempt((s) => s.removeItem(k), undefined),
+  };
+}

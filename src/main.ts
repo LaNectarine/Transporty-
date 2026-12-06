@@ -6,7 +6,7 @@ import { createOverlays } from './render/overlays';
 import { createView, type View } from './render/scene';
 import { BALANCE } from './sim/balance';
 import { Game, type GameState } from './sim/game';
-import { clearGame, loadGame, saveGame } from './sim/save';
+import { clearGame, loadGame, safeStorage, saveGame } from './sim/save';
 import { createBuildTool } from './ui/buildTool';
 import { el, int, percent } from './ui/dom';
 import { showHome } from './ui/home';
@@ -22,6 +22,8 @@ declare global {
     __debug?: { draftStops(): number };
   }
 }
+
+const storage = safeStorage(() => window.localStorage);
 
 const MODE_NAME = { bus: 'bus', tram: 'tram', metro: 'métro', rer: 'RER' } as const;
 
@@ -88,7 +90,7 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
       const line = game.state.lines.find((l) => l.id === e.lineId);
       if (line) toasts.show('Le budget est dans le rouge', `${line.name} coûte plus qu'elle ne rapporte. Rien ne presse : ajustez-la quand vous voulez.`, 9);
     }
-    if (e.type === 'month' || e.type === 'changed') saveGame(localStorage, game.state);
+    if (e.type === 'month' || e.type === 'changed') saveGame(storage, game.state);
   });
 
   view.onFrame((dt) => {
@@ -103,7 +105,7 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
       14,
     );
   }
-  saveGame(localStorage, game.state);
+  saveGame(storage, game.state);
 }
 
 async function start(): Promise<void> {
@@ -111,12 +113,12 @@ async function start(): Promise<void> {
   const city = await loadCity('montpellier');
   const view = createView(app, city);
   view.rig.setIdle(true);
-  const saved = loadGame(localStorage, city.id, city.version);
+  const saved = loadGame(storage, city.id, city.version);
   showHome(app, {
     hasSave: !!saved,
     onContinue: () => startGame(app, view, city, saved),
     onNew: () => {
-      clearGame(localStorage, city.id);
+      clearGame(storage, city.id);
       startGame(app, view, city, null);
     },
   });
