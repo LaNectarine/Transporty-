@@ -1,0 +1,181 @@
+import type { Pt } from '../city/types';
+import type { LinesView } from '../render/linesView';
+import { groundPoint } from '../render/picking';
+import type { View } from '../render/scene';
+import type { ActionResult, Game } from '../sim/game';
+import type { Mode, Stop } from '../sim/types';
+import { euros, int } from './dom';
+
+export interface BuildToolUi {
+  /** Message d'aide affiché au-dessus de la barre d'outils ; null pour le masquer. */
+  hint(message: string | null, warn?: boolean): void;
+  onLineCreated(lineId: number): void;
+  onStateChange(): void;
+}
+
+export interface BuildTool {
+  start(mode: Mode): void;
+  startExtend(lineId: number): void;
+  cancel(): void;
+  active(): Mode | null;
+  draftStops(): number;
+}
+
+const MODE_LABEL: Record<Mode, string> = { bus: 'Bus', tram: 'Tram', metro: 'Métro', rer: 'RER' };
+const SNAP_HELP: Record<Mode, string> = {
+  bus: "Posez l'arrêt plus près d'une rue.",
+  tram: "Le tram ne passe que par les rues principales : posez l'arrêt plus près de l'une d'elles.",
+  metro: 'Posez la station dans la ville.',
+  rer: 'Le RER suit les voies ferrées existantes : posez la gare plus près des voies.',
+};
+const REASONS: Record<Exclude<ActionResult, { ok: true }>['reason'], string> = {
+  funds: 'Budget insuffisant pour le moment.',
+  locked: "Ce mode n'est pas encore débloqué.",
+  invalid: 'Il faut au moins deux arrêts distincts.',
+  'no-route': 'Pas de chemin entre ces deux arrêts.',
+};
+
+export function createBuildTool(view: View, game: Game, lines: LinesView, ui: BuildToolUi): BuildTool {
+  let mode: Mode | null = null;
+  let extending: number | null = null;
+  let stops: Stop[] = [];
+  let path: Pt[] = [];
+  let hover: Stop | null = null;
+  let hoverPath: Pt[] | null = null;
+
+  const instructions = () => {
+    if (!mode) return ui.hint(null);
+    if (extending !== null) {
+      return ui.hint('Cliquez pour prolonger la ligne depuis son extrémité la plus proche · Échap pour terminer');
+    }
+    const preview = game.preview(mode, stops);
+    if (!preview) {
+      return ui.hint(`${MODE_LABEL[mode]} — cliquez sur la carte pour poser ${stops.length ? 'le deuxième arrêt' : 'le premier arrêt'} · Échap pour annuler`);
+    }
+    const tooDear = preview.cost > game.state.money;
+    ui.hint(
+      `${stops.length} arrêts · ${(preview.lengthM / 1000).toFixed(1).replace('.', ',')} km · ` +
+        `${int(preview.popCaptured)} habitants desservis · coût ${euros(preview.cost)}` +
+        (tooDear ? ' — budget insuffisant' : ' · Entrée pour terminer'),
+      tooDear,
+    );
+  };
+
+  const redraw = () => {
+    if (!mode) return lines.setDraft(null, [], null);
+    const full = hoverPath && path.length ? [...path, ...hoverPath.slice(1)] : path;
+    lines.setDraft(mode, stops, full.length > 1 ? full : null, hover);
+  };
+
+  const reset = () => {
+    mode = null;
+    extending = null;
+    stops = [];
+    path = [];
+    hover = null;
+    hoverPath = null;
+    view.canvas.style.cursor = '';
+    redraw();
+    ui.hint(null);
+    ui.onStateChange();
+  };
+
+  const finish = () => {
+    if (!mode || extending !== null) return;
+    const res = game.createLine(mode, stops);
+    if (!res.ok) return ui.hint(REASONS[res.reason], true);
+    const id = res.lineId!;
+    reset();
+    ui.onLineCreated(id);
+  };
+
+  const snapAt = (e: PointerEvent | MouseEvent): Stop | null => {
+    const p = groundPoint(view, e.clientX, e.clientY);
+    return p && mode ? game.router.snap(mode, p) : null;
+  };
+
+  view.canvas.addEventListener('pointermove', (e) => {
+    if (!mode || e.buttons !== 0) return;
+    hover = snapAt(e);
+    hoverPath = null;
+    if (hover && extending === null && stops.length) {
+      hoverPath = game.router.segment(mode, stops[stops.length - 1], hover);
+    }
+    redraw();
+  });
+
+  view.canvas.addEventListener('pointerup', (e) => {
+    if (!mode || e.button !== 0 || view.rig.dragged()) return;
+    const stop = snapAt(e);
+    if (!stop) return ui.hint(SNAP_HELP[mode], true);
+
+    if (extending !== null) {
+      const line = game.state.lines.find((l) => l.id === extending);
+      if (!line) return reset();
+      const first = line.stops[0];
+      const last = line.stops[line.stops.length - 1];
+      const end = Math.hypot(stop.x - first.x, stop.y - first.y) < Math.hypot(stop.x - last.x, stop.y - last.y) ? 'start' : 'end';
+      const res = game.extendLine(extending, end, stop);
+      if (!res.ok) ui.hint(REASONS[res.reason], true);
+      else instructions();
+      return;
+    }
+
+    const last = stops[stops.length - 1];
+    if (last && Math.hypot(stop.x - last.x, stop.y - last.y) < 30) return; // second clic d'un double-clic
+    if (last) {
+      const seg = game.router.segment(mode, last, stop);
+      if (!seg) return ui.hint(REASONS['no-route'], true);
+      path = path.length ? [...path, ...seg.slice(1)] : seg;
+    }
+    stops = [...stops, stop];
+    hoverPath = null;
+    redraw();
+    instructions();
+  });
+
+  view.canvas.addEventListener('dblclick', () => {
+    if (mode && extending === null && stops.length >= 2) finish();
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (!mode) return;
+    if (e.key === 'Escape') reset();
+    else if (e.key === 'Enter') {
+      if (extending !== null) reset();
+      else finish();
+    } else if (e.key === 'Backspace' && extending === null && stops.length) {
+      stops = stops.slice(0, -1);
+      path = stops.length > 1 ? (game.router.route(mode, stops)?.path ?? []) : [];
+      redraw();
+      instructions();
+    }
+  });
+
+  const begin = (m: Mode) => {
+    reset();
+    mode = m;
+    view.canvas.style.cursor = 'crosshair';
+    ui.onStateChange();
+  };
+
+  return {
+    start(m) {
+      if (!game.state.unlocked.includes(m)) return;
+      if (mode === m && extending === null) return reset(); // second appui : on range l'outil
+      begin(m);
+      if (!game.canBuild()) ui.hint('Le budget est dans le rouge : attendez de repasser en positif pour construire.', true);
+      else instructions();
+    },
+    startExtend(lineId) {
+      const line = game.state.lines.find((l) => l.id === lineId);
+      if (!line) return;
+      begin(line.mode);
+      extending = lineId;
+      instructions();
+    },
+    cancel: reset,
+    active: () => mode,
+    draftStops: () => stops.length,
+  };
+}

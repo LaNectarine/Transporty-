@@ -13,6 +13,8 @@ export interface CameraRig {
   update(dt: number): void;
   /** vrai si le dernier appui de souris a déplacé la caméra (ce n'était pas un clic) */
   dragged(): boolean;
+  /** Vue d'ensemble qui tourne lentement (écran d'accueil), ou arrivée sur la ville. */
+  setIdle(idle: boolean): void;
 }
 
 export function createCameraRig(canvas: HTMLCanvasElement, city: CityData): CameraRig {
@@ -23,6 +25,7 @@ export function createCameraRig(canvas: HTMLCanvasElement, city: CityData): Came
   let dist = 11000;
   let goalDist = 5200;
   let arriving = true;
+  let idle = false;
   const keys = new Set<string>();
   let drag: { button: number; x: number; y: number; moved: number } | null = null;
   let lastMoved = 0;
@@ -91,7 +94,13 @@ export function createCameraRig(canvas: HTMLCanvasElement, city: CityData): Came
     target,
     distance: () => dist,
     dragged: () => lastMoved >= 5,
+    setIdle(value: boolean) {
+      idle = value;
+      arriving = true;
+      goalDist = value ? 9500 : 5200;
+    },
     update(dt: number) {
+      if (idle) azimuth += dt * 0.025;
       const speed = dist * 0.9 * dt;
       let kx = 0;
       let ky = 0;

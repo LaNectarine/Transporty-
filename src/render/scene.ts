@@ -68,7 +68,8 @@ export function createView(container: HTMLElement, city: CityData): View {
   let last = performance.now();
 
   const frame = (now: number) => {
-    const dt = Math.min(0.1, (now - last) / 1000);
+    const elapsed = (now - last) / 1000;
+    const dt = Math.min(0.1, elapsed);
     last = now;
     rig.update(dt);
     const d = rig.distance();
@@ -86,7 +87,8 @@ export function createView(container: HTMLElement, city: CityData): View {
     sun.target.position.copy(rig.target);
     sun.position.copy(rig.target).addScaledVector(sunDir, extent * 3);
 
-    for (const cb of callbacks) cb(dt);
+    // le jeu reçoit le temps réel écoulé et applique son propre plafond
+    for (const cb of callbacks) cb(elapsed);
     renderer.render(scene, rig.camera);
 
     const showLabels = d > 1800;

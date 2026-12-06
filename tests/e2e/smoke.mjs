@@ -1,0 +1,76 @@
+// Parcours complet dans un vrai navigateur : accueil, tracé d'une ligne, argent, sauvegarde.
+import { mkdirSync } from 'node:fs';
+import { check, open } from './serve.mjs';
+
+const { page, errors, close } = await open();
+const text = async (sel) => (await page.locator(sel).innerText()).replace(/\s/g, ' ');
+const ready = () => page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });
+mkdirSync('shots', { recursive: true });
+
+try {
+  await ready();
+  check(await page.locator('[data-action="new"]').isVisible(), "l'accueil propose « Nouvelle partie »");
+  check((await page.locator('[data-action="continue"]').count()) === 0, 'pas de « Continuer » sans sauvegarde');
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: 'shots/home.png' });
+
+  await page.click('[data-action="new"]');
+  await page.waitForFunction(() => !!window.__game);
+  check((await text('#hud-money')).includes('500 000 €'), 'le budget de départ est de 500 000 €');
+  check(await page.locator('[data-mode="tram"].locked').isVisible(), 'le tram est verrouillé au départ');
+  await page.waitForTimeout(4000); // arrivée de la caméra
+
+  await page.click('[data-mode="bus"]');
+  for (const [x, y] of [[560, 500], [720, 440], [880, 500]]) {
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(200);
+  }
+  check((await page.evaluate(() => window.__debug.draftStops())) === 3, 'trois clics posent trois arrêts');
+  check((await text('.hint')).includes('€'), 'le coût de la ligne en cours est affiché');
+
+  // clic hors de la ville : rien ne doit être ajouté
+  await page.mouse.move(720, 450);
+  await page.mouse.wheel(0, 3000);
+  await page.waitForTimeout(1500);
+  await page.mouse.click(720, 130);
+  await page.waitForTimeout(200);
+  check((await page.evaluate(() => window.__debug.draftStops())) === 3, 'un clic hors de la ville ne pose pas d’arrêt');
+  check((await text('.hint')).length > 0, 'un message explique pourquoi');
+  await page.mouse.wheel(0, -3000);
+  await page.waitForTimeout(1500);
+
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.__game.state.lines.length === 1, null, { timeout: 5000 });
+  check(true, 'Entrée crée la ligne');
+  const money = await page.evaluate(() => window.__game.state.money);
+  check(money < 500000, `la construction a coûté de l'argent (reste ${Math.round(money)} €)`);
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: 'shots/game.png' });
+
+  await page.click('[data-overlay="population"]');
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: 'shots/overlay.png' });
+  await page.click('[data-overlay="population"]');
+
+  const before = await text('#hud-money');
+  await page.click('[data-speed="3"]');
+  await page.waitForFunction((b) => document.querySelector('#hud-money').innerText.replace(/\s/g, ' ') !== b, before, { timeout: 60000 });
+  check(true, "l'argent évolue quand le temps passe");
+
+  await page.reload();
+  await ready();
+  await page.click('[data-action="continue"]');
+  await page.waitForFunction(() => !!window.__game);
+  check((await page.evaluate(() => window.__game.state.lines.length)) === 1, '« Continuer » retrouve la ligne');
+
+  await page.evaluate(() => localStorage.setItem('transporty.save.montpellier', '{oops'));
+  await page.reload();
+  await ready();
+  check((await page.locator('[data-action="continue"]').count()) === 0, 'une sauvegarde abîmée est ignorée');
+  check(await page.locator('[data-action="new"]').isVisible(), "l'accueil reste utilisable");
+
+  check(errors.length === 0, `aucune erreur console (${errors.join(' | ')})`);
+  console.log('SMOKE OK');
+} finally {
+  await close();
+}

@@ -1,0 +1,270 @@
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import type { Pt } from '../city/types';
+import type { Game } from '../sim/game';
+import type { Line, Mode, Stop } from '../sim/types';
+import { pushRibbon } from './cityMesh';
+import { groundPoint } from './picking';
+import type { View } from './scene';
+
+const WIDTH: Record<Mode, number> = { bus: 9, tram: 12, metro: 14, rer: 17 };
+const VEHICLE: Record<Mode, { len: number; w: number; h: number; kmh: number }> = {
+  bus: { len: 13, w: 4.2, h: 4, kmh: 18 },
+  tram: { len: 30, w: 4.4, h: 4.2, kmh: 22 },
+  metro: { len: 40, w: 4.6, h: 4.2, kmh: 35 },
+  rer: { len: 60, w: 5, h: 4.6, kmh: 60 },
+};
+export const MODE_COLOR: Record<Mode, string> = { bus: '#e8927c', tram: '#6fb5c9', metro: '#c59ad6', rer: '#7d9be0' };
+/** Les véhicules roulent bien plus vite qu'en vrai, pour que la ville paraisse vivante. */
+const VISUAL_SPEED = 9;
+
+function overlayMaterial(color: THREE.ColorRepresentation, opacity = 1): THREE.MeshBasicMaterial {
+  // toujours « transparent » : tous les tracés passent ainsi dans la même passe, triée par renderOrder
+  return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthTest: false, depthWrite: false });
+}
+
+/** Ruban plein, ou en pointillés pour le métro. */
+function lineGeometry(path: Pt[], width: number, dashed: boolean): THREE.BufferGeometry {
+  const positions: number[] = [];
+  if (!dashed) {
+    pushRibbon(positions, path, width, 1.2);
+  } else {
+    const on = width * 3;
+    const off = width * 1.6;
+    for (let i = 0; i < path.length - 1; i++) {
+      const [ax, ay] = path[i];
+      const [bx, by] = path[i + 1];
+      const len = Math.hypot(bx - ax, by - ay);
+      for (let t = 0; t < len; t += on + off) {
+        const t2 = Math.min(len, t + on);
+        pushRibbon(
+          positions,
+          [[ax + ((bx - ax) * t) / len, ay + ((by - ay) * t) / len], [ax + ((bx - ax) * t2) / len, ay + ((by - ay) * t2) / len]],
+          width,
+          1.2,
+        );
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  return geo;
+}
+
+function discs(stops: Stop[], radius: number, y: number): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const n = 20;
+  for (const s of stops) {
+    for (let i = 0; i < n; i++) {
+      const a1 = (i / n) * Math.PI * 2;
+      const a2 = ((i + 1) / n) * Math.PI * 2;
+      positions.push(s.x, y, -s.y);
+      positions.push(s.x + Math.cos(a1) * radius, y, -(s.y + Math.sin(a1) * radius));
+      positions.push(s.x + Math.cos(a2) * radius, y, -(s.y + Math.sin(a2) * radius));
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  return geo;
+}
+
+interface Track {
+  path: Pt[];
+  cum: number[];
+  length: number;
+  loop: boolean;
+}
+
+function track(line: Line): Track {
+  const cum = [0];
+  for (let i = 1; i < line.path.length; i++) {
+    cum.push(cum[i - 1] + Math.hypot(line.path[i][0] - line.path[i - 1][0], line.path[i][1] - line.path[i - 1][1]));
+  }
+  const first = line.stops[0];
+  const last = line.stops[line.stops.length - 1];
+  return { path: line.path, cum, length: cum[cum.length - 1], loop: Math.hypot(first.x - last.x, first.y - last.y) < 30 };
+}
+
+/** Position et cap à la distance `s` le long du tracé. */
+function sample(t: Track, s: number): { x: number; y: number; angle: number } {
+  let lo = 0;
+  let hi = t.cum.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (t.cum[mid] <= s) lo = mid;
+    else hi = mid;
+  }
+  const seg = t.cum[hi] - t.cum[lo] || 1;
+  const f = (s - t.cum[lo]) / seg;
+  const [ax, ay] = t.path[lo];
+  const [bx, by] = t.path[hi];
+  return { x: ax + (bx - ax) * f, y: ay + (by - ay) * f, angle: Math.atan2(by - ay, bx - ax) };
+}
+
+interface LineVisual {
+  key: string;
+  group: THREE.Group;
+  track: Track;
+  vehicles: THREE.Mesh[];
+  mode: Mode;
+}
+
+export interface LinesView {
+  setDraft(mode: Mode | null, stops: Stop[], path: Pt[] | null, hover?: Stop | null): void;
+  setSelected(lineId: number | null): void;
+  pickLine(clientX: number, clientY: number): number | null;
+}
+
+export function createLinesView(view: View, game: Game): LinesView {
+  const root = new THREE.Group();
+  const draftGroup = new THREE.Group();
+  view.scene.add(root, draftGroup);
+  const visuals = new Map<number, LineVisual>();
+  let selected: number | null = null;
+  let scale = 1;
+  let clock = 0;
+  let draft: { mode: Mode; stops: Stop[]; path: Pt[] | null; hover: Stop | null } | null = null;
+
+  const dispose = (group: THREE.Group) => {
+    group.traverse((o) => {
+      if (o instanceof THREE.Mesh) {
+        o.geometry.dispose();
+        (o.material as THREE.Material).dispose();
+      }
+    });
+    group.removeFromParent();
+  };
+
+  const add = (group: THREE.Group, geo: THREE.BufferGeometry, mat: THREE.Material, order: number) => {
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.renderOrder = order;
+    mesh.frustumCulled = false;
+    group.add(mesh);
+    return mesh;
+  };
+
+  const build = (line: Line): LineVisual => {
+    const group = new THREE.Group();
+    const w = WIDTH[line.mode] * scale;
+    if (line.id === selected) add(group, lineGeometry(line.path, w * 1.7, false), overlayMaterial(0xffffff, 0.95), 20);
+    add(group, lineGeometry(line.path, w, line.mode === 'metro'), overlayMaterial(line.color), 21);
+    add(group, discs(line.stops, w * 1.15, 1.4), overlayMaterial(line.color), 22);
+    add(group, discs(line.stops, w * 0.7, 1.5), overlayMaterial(0xfffdf8), 23);
+    const v = VEHICLE[line.mode];
+    const vehicles: THREE.Mesh[] = [];
+    for (let i = 0; i < line.vehicles; i++) {
+      const body = new THREE.Mesh(
+        new RoundedBoxGeometry(v.len, v.h, v.w, 3, 1.4),
+        new THREE.MeshStandardMaterial({ color: 0xfffdf8, emissive: line.color, emissiveIntensity: 0.55, roughness: 0.6, depthTest: false, transparent: true }),
+      );
+      body.renderOrder = 24;
+      group.add(body);
+      vehicles.push(body);
+    }
+    root.add(group);
+    return { key: '', group, track: track(line), vehicles, mode: line.mode };
+  };
+
+  const keyOf = (l: Line) => `${l.path.length}|${l.lengthM}|${l.vehicles}|${l.stops.length}|${l.id === selected}|${scale}`;
+
+  const sync = () => {
+    const alive = new Set<number>();
+    for (const line of game.state.lines) {
+      alive.add(line.id);
+      const key = keyOf(line);
+      const old = visuals.get(line.id);
+      if (old?.key === key) continue;
+      if (old) dispose(old.group);
+      const visual = build(line);
+      visual.key = key;
+      visuals.set(line.id, visual);
+    }
+    for (const [id, visual] of visuals) {
+      if (!alive.has(id)) {
+        dispose(visual.group);
+        visuals.delete(id);
+      }
+    }
+  };
+
+  const renderDraft = () => {
+    dispose(draftGroup);
+    view.scene.add(draftGroup);
+    while (draftGroup.children.length) draftGroup.remove(draftGroup.children[0]);
+    if (!draft) return;
+    const color = MODE_COLOR[draft.mode];
+    const w = WIDTH[draft.mode] * scale;
+    if (draft.path && draft.path.length > 1) {
+      add(draftGroup, lineGeometry(draft.path, w, draft.mode === 'metro'), overlayMaterial(color, 0.75), 25);
+    }
+    add(draftGroup, discs(draft.stops, w * 1.15, 1.6), overlayMaterial(color), 26);
+    add(draftGroup, discs(draft.stops, w * 0.7, 1.7), overlayMaterial(0xfffdf8), 27);
+    if (draft.hover) add(draftGroup, discs([draft.hover], w * 1.15, 1.6), overlayMaterial(color, 0.5), 26);
+  };
+
+  game.on((e) => {
+    if (e.type === 'changed') sync();
+  });
+  sync();
+
+  view.onFrame((dt) => {
+    // l'épaisseur des lignes suit le zoom pour rester lisible de loin
+    const wanted = Math.min(7, Math.max(1, view.rig.distance() / 1300));
+    if (Math.abs(wanted - scale) / scale > 0.12) {
+      scale = wanted;
+      sync();
+      renderDraft();
+    }
+    clock += dt * game.state.speed;
+    const vScale = Math.min(9, Math.max(1.5, scale * 1.6));
+    for (const visual of visuals.values()) {
+      const t = visual.track;
+      if (t.length <= 0) continue;
+      const speed = (VEHICLE[visual.mode].kmh / 3.6) * VISUAL_SPEED;
+      const period = t.loop ? t.length : t.length * 2;
+      visual.vehicles.forEach((mesh, i) => {
+        let s = (clock * speed + (i / visual.vehicles.length) * period) % period;
+        let back = false;
+        if (!t.loop && s > t.length) {
+          s = period - s;
+          back = true;
+        }
+        const p = sample(t, s);
+        mesh.position.set(p.x, 3.2 * vScale, -p.y);
+        mesh.rotation.y = p.angle + (back ? Math.PI : 0);
+        mesh.scale.setScalar(vScale);
+      });
+    }
+  });
+
+  return {
+    setDraft(mode, stops, path, hover = null) {
+      draft = mode ? { mode, stops, path, hover } : null;
+      renderDraft();
+    },
+    setSelected(lineId) {
+      selected = lineId;
+      sync();
+    },
+    pickLine(clientX, clientY) {
+      const p = groundPoint(view, clientX, clientY);
+      if (!p) return null;
+      let best: number | null = null;
+      let bestD = Math.max(30, view.rig.distance() * 0.014);
+      for (const line of game.state.lines) {
+        for (let i = 0; i < line.path.length - 1; i++) {
+          const [ax, ay] = line.path[i];
+          const [bx, by] = line.path[i + 1];
+          const len2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1;
+          const t = Math.min(1, Math.max(0, ((p[0] - ax) * (bx - ax) + (p[1] - ay) * (by - ay)) / len2));
+          const d = Math.hypot(p[0] - (ax + (bx - ax) * t), p[1] - (ay + (by - ay) * t));
+          if (d < bestD) {
+            bestD = d;
+            best = line.id;
+          }
+        }
+      }
+      return best;
+    },
+  };
+}
