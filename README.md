@@ -39,6 +39,4 @@ Overpass sont dans `data/osm/` et `npm run import:city` en tire `public/cities/m
 (format décrit dans `src/city/types.ts`) : rues, voies ferrées, eau, parcs, bâtiments, et une estimation
 des habitants et des destinations par case de 250 m à partir des bâtiments.
 
-Il manque encore les bâtiments du quart nord-ouest (Mosson, Hôpitaux-Facultés) : les rues y sont, pas les immeubles.
-
 `npm run gen:city` réécrit ce fichier avec l'ancienne ville dessinée à la main (`tools/placeholder`).
