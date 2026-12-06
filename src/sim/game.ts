@@ -5,7 +5,8 @@ import { newlyEarned, newTally, type Achievement, type Tally } from './achieveme
 import { duel, forgetRival, type Round, type RoundId } from './duel';
 import { eventActive, newEventsState, scheduleEvent, servesEvent, type CityEvent, type EventsState } from './events';
 import { growCity, grownPop, type Growth } from './growth';
-import { generateRequest, isSatisfied, newRequestsState, type Request, type RequestsState } from './requests';
+import { generateRequest, isSatisfied, newRequestsState, next, type Request, type RequestsState } from './requests';
+import { startStory, storyOf, storyRequest, type Story } from './stories';
 import { computeStats, type NetworkStats } from './ridership';
 import { createRouter, pathLength, type Router } from './routing';
 import { cityModes, type Line, type Mode, type Stop } from './types';
@@ -49,6 +50,7 @@ export type GameEvent =
   | { type: 'free-offered' }
   | { type: 'request-new'; request: Request }
   | { type: 'request-done'; request: Request }
+  | { type: 'story-done'; story: Story; bonus: number }
   | { type: 'duel-won'; round: Round; all: boolean }
   | { type: 'event-new'; event: CityEvent }
   | { type: 'event-start'; event: CityEvent; served: boolean }
@@ -177,7 +179,7 @@ export class Game {
     const earned = newlyEarned(
       {
         city: this.city, basePop: this.basePop, lines: s.lines, stats: this.stats, money: s.money,
-        requestsDone: s.requests.done, duelBadges: s.duel.length, duelRounds: duel(this.city, []).length, free: s.free, tally: s.tally,
+        requestsDone: s.requests.done, storiesDone: s.requests.stories?.length ?? 0, timedDone: s.requests.timed ?? 0, duelBadges: s.duel.length, duelRounds: duel(this.city, []).length, free: s.free, tally: s.tally,
       },
       s.achievements,
     );
@@ -197,15 +199,7 @@ export class Game {
   private networkChanged(): void {
     this.stats = this.compute(this.state.lines);
     this.payEvent();
-    // les demandes que le réseau vient de satisfaire sont récompensées sur-le-champ
-    const r = this.state.requests;
-    const granted = r.active.filter((req) => isSatisfied(this.state.lines, req, this.city));
-    r.active = r.active.filter((req) => !granted.includes(req));
-    for (const request of granted) {
-      r.done += 1;
-      this.state.money += request.reward;
-      this.emit({ type: 'request-done', request });
-    }
+    this.grantRequests();
     const rounds = duel(this.city, this.state.lines);
     for (const round of rounds) {
       if (!round.won || this.state.duel.includes(round.id)) continue;
@@ -215,6 +209,61 @@ export class Game {
     }
     this.checkAchievements();
     this.emit({ type: 'changed' });
+  }
+
+  /** Les demandes que le réseau satisfait sont récompensées sur-le-champ. */
+  private grantRequests(): void {
+    const r = this.state.requests;
+    // (l'étape suivante d'une histoire peut être déjà remplie par le réseau : on revérifie)
+    for (let pass = 0; pass < 4; pass++) {
+      const granted = r.active.filter((req) => isSatisfied(this.state.lines, req, this.city));
+      if (granted.length === 0) break;
+      r.active = r.active.filter((req) => !granted.includes(req));
+      for (const request of granted) {
+        r.done += 1;
+        if (request.kind === 'time') r.timed = (r.timed ?? 0) + 1;
+        this.state.money += request.reward;
+        this.emit({ type: 'request-done', request });
+        if (request.story) this.advanceStory(request);
+      }
+    }
+  }
+
+  private storyRnd = (): number => {
+    const [v, seed] = next(this.state.requests.seed);
+    this.state.requests.seed = seed;
+    return v;
+  };
+
+  /** Pose la demande de l'étape en cours de l'histoire ; faux si aucun lieu ne convient. */
+  private askStoryStep(): boolean {
+    const s = this.state;
+    const r = s.requests;
+    if (!r.story) return false;
+    const request = storyRequest(this.city, this.router, s.lines, s.unlocked, r.story, r.nextId, this.storyRnd);
+    if (!request) return false;
+    r.nextId += 1;
+    r.active.push(request);
+    this.emit({ type: 'request-new', request });
+    return true;
+  }
+
+  /** Une étape d'histoire vient d'être remplie : la suivante arrive, ou l'histoire se termine. */
+  private advanceStory(done: Request): void {
+    const r = this.state.requests;
+    const story = r.story;
+    const def = story && storyOf(story.key);
+    if (!story || !def || done.story?.key !== story.key) return;
+    story.step += 1;
+    story.last = done.b;
+    if (story.step < def.steps.length && this.askStoryStep()) return;
+    const finished = story.step >= def.steps.length;
+    r.story = undefined;
+    r.storyAt = this.state.month + BALANCE.requests.storyGapMonths;
+    if (!finished) return;
+    r.stories = [...(r.stories ?? []), def.key];
+    this.state.money += BALANCE.requests.storyBonus;
+    this.emit({ type: 'story-done', story: def, bonus: BALANCE.requests.storyBonus });
   }
 
   private line(id: number): Line | undefined {
@@ -244,8 +293,14 @@ export class Game {
   /** Écarte une demande, sans conséquence : une autre viendra plus tard. */
   dismissRequest(id: number): void {
     const r = this.state.requests;
-    if (!r.active.some((q) => q.id === id)) return;
+    const dropped = r.active.find((q) => q.id === id);
+    if (!dropped) return;
     r.active = r.active.filter((q) => q.id !== id);
+    // écarter une étape met fin à l'histoire ; une autre viendra plus tard
+    if (dropped.story && r.story?.key === dropped.story.key) {
+      r.story = undefined;
+      r.storyAt = this.state.month + BALANCE.requests.storyGapMonths;
+    }
     this.emit({ type: 'changed' });
   }
 
@@ -283,7 +338,14 @@ export class Game {
       }
     }
     const r = s.requests;
-    if (s.month >= r.nextAt && r.active.length < BALANCE.requests.maxActive) {
+    // une histoire d'habitant à la fois, en plus des demandes ordinaires
+    if (!r.story && s.month >= (r.storyAt ?? BALANCE.requests.storyFirstMonth)) {
+      r.story = startStory(this.city, this.router, r, this.storyRnd) ?? undefined;
+      if (r.story && !this.askStoryStep()) r.story = undefined;
+      if (!r.story) r.storyAt = s.month + BALANCE.requests.storyGapMonths;
+      else this.grantRequests();
+    }
+    if (s.month >= r.nextAt && r.active.filter((q) => !q.story).length < BALANCE.requests.maxActive) {
       r.nextAt = s.month + BALANCE.requests.everyMonths;
       const request = generateRequest(this.city, this.router, s.lines, s.unlocked, r);
       if (request) {

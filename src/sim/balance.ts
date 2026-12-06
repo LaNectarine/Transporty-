@@ -61,6 +61,14 @@ export interface Balance {
   /** Demandes des habitants. */
   requests: {
     maxActive: number;
+    /** part des demandes qui sont un défi de trajet (aller de a à b en un temps donné) */
+    timeChance: number;
+    /** histoires d'habitants : mois de la première, pause entre deux, prime de fin, distances au quartier */
+    storyFirstMonth: number;
+    storyGapMonths: number;
+    storyBonus: number;
+    storyMinDistM: number;
+    storyMaxDistM: number;
     /** mois de la première demande, puis écart entre deux arrivées */
     firstMonth: number;
     everyMonths: number;
@@ -130,6 +138,12 @@ export const BALANCE: Balance = {
   duel: { stopGapM: { bus: 350, tram: 500, metro: 800, rer: 2000 }, districtRadiusM: 400, bonus: 50000 },
   requests: {
     maxActive: 3,
+    timeChance: 0.25,
+    storyFirstMonth: 6,
+    storyGapMonths: 5,
+    storyBonus: 60_000,
+    storyMinDistM: 1200,
+    storyMaxDistM: 7000,
     firstMonth: 2,
     everyMonths: 4,
     minDistM: 1500,

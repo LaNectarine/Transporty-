@@ -12,6 +12,8 @@ export interface Progress {
   stats: NetworkStats;
   money: number;
   requestsDone: number;
+  storiesDone: number;
+  timedDone: number;
   duelBadges: number;
   /** nombre de manches que le duel compte dans cette ville */
   duelRounds: number;
@@ -91,6 +93,9 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'riders100k', icon: '🎟️', group: 'Habitants', title: 'Ça circule', text: '100 000 voyageurs par mois.', done: (p) => p.stats.totalRiders >= 100_000 },
   { id: 'riders1m', icon: '🎉', group: 'Habitants', title: 'Le million', text: 'Un million de voyageurs par mois.', done: (p) => p.stats.totalRiders >= 1_000_000 },
   { id: 'request1', icon: '👂', group: 'Habitants', title: 'À l’écoute', text: 'Exaucer une demande des habitants.', done: (p) => p.requestsDone >= 1 },
+  { id: 'timed1', icon: '⏱️', group: 'Habitants', title: 'Montre en main', text: 'Réussir un défi de trajet.', done: (p) => p.timedDone >= 1 },
+  { id: 'story1', icon: '📖', group: 'Habitants', title: 'Une histoire qui finit bien', text: 'Mener au bout l’histoire d’un habitant.', done: (p) => p.storiesDone >= 1 },
+  { id: 'story3', icon: '📚', group: 'Habitants', title: 'Le roman du quartier', text: 'Mener au bout trois histoires d’habitants.', done: (p) => p.storiesDone >= 3 },
   { id: 'request5', icon: '🤝', group: 'Habitants', title: 'Élu du quartier', text: 'Exaucer 5 demandes des habitants.', done: (p) => p.requestsDone >= 5 },
   { id: 'request15', icon: '🎖️', group: 'Habitants', title: 'Maire bis', text: 'Exaucer 15 demandes des habitants.', done: (p) => p.requestsDone >= 15 },
   { id: 'event1', icon: '🎪', group: 'Habitants', title: 'Jour de fête', text: 'Desservir un événement en ville.', done: (p) => p.tally.eventsServed >= 1 },

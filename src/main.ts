@@ -236,9 +236,17 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
     } else if (e.type === 'milestone') {
       toasts.show(`${percent(e.share)} des habitants desservis`, 'La ville vous remercie : la subvention augmente.');
     } else if (e.type === 'request-new') {
-      toasts.show('Une demande des habitants', `${requestTitle(e.request)} — rien ne presse, la prime attendra.`, 7);
+      const st = e.request.story;
+      if (st && st.step === 1) toasts.show(`${st.avatar} Une histoire commence : ${st.who}, ${st.role}`, `${st.text} Trois étapes, une prime à chacune, et rien ne presse.`, 12);
+      else if (st) toasts.show(`${st.avatar} ${st.who} · étape ${st.step}/${st.of}`, st.text, 10);
+      else if (e.request.kind === 'time') toasts.show('⏱️ Un défi de trajet', `${requestTitle(e.request)} — une ligne bien directe, et la prime est à vous.`, 8);
+      else toasts.show('Une demande des habitants', `${requestTitle(e.request)} — rien ne presse, la prime attendra.`, 7);
     } else if (e.type === 'request-done') {
       toasts.show('Merci !', `${requestTitle(e.request)} : la demande est exaucée. Prime de ${euros(e.request.reward)}.`, 8);
+    } else if (e.type === 'story-done') {
+      sound.play('finale');
+      confetti(ui, 70);
+      toasts.show(`${e.story.avatar} L’histoire de ${e.story.who} finit bien`, `${e.story.outro} Prime de fin : ${euros(e.bonus)}.`, 14);
     } else if (e.type === 'free-offered') {
       toasts.show(
         'Et si les transports devenaient gratuits ?',

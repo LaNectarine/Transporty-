@@ -9,6 +9,9 @@ import { afterEach } from 'vitest';
 import { toyCity } from './helpers';
 
 const requestRules = { ...BALANCE.requests };
+import { beforeEach } from 'vitest';
+// les défis de trajet et les histoires ont leurs propres tests
+beforeEach(() => void Object.assign(BALANCE.requests, { timeChance: 0, storyFirstMonth: Infinity }));
 afterEach(() => void Object.assign(BALANCE.requests, requestRules));
 
 /** Avenue est-ouest de 6 km (y = 125), un quartier à chaque bout et un au milieu. */

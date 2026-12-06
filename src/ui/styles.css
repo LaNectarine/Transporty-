@@ -1475,3 +1475,19 @@ button.city small {
   min-height: 0;
   align-content: start;
 }
+
+.request.story {
+  box-shadow: inset 0 0 0 2px rgba(232, 148, 122, 0.55), 0 6px 18px rgba(90, 60, 40, 0.12);
+}
+
+.request .who {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.request .who .avatar {
+  font-size: 18px;
+  line-height: 1;
+}

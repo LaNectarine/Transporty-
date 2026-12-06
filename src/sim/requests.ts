@@ -2,6 +2,8 @@ import type { CityData } from '../city/types';
 import { BALANCE } from './balance';
 import { lineCells } from './coverage';
 import type { Router } from './routing';
+import type { StoryState } from './stories';
+import { idealMinutes, travelMinutes } from './travel';
 import type { Line, Mode } from './types';
 
 /** Un lieu que les habitants peuvent vouloir relier : quartier ou lieu connu. */
@@ -17,10 +19,15 @@ export interface RequestPoint {
  * Souhait des habitants. `link` : pouvoir aller du quartier a au pôle d'activité b, correspondances comprises.
  * `direct` : une ligne du mode demandé qui dessert a et b. `rer` : un RER jusqu'à la gare hors carte b.
  * `serve` : amener un arrêt aux habitants du quartier b, encore sans transport.
+ * `time` : défi de trajet, aller de a à b en `minutes` au plus, attente et correspondances comprises.
  */
 export interface Request {
   id: number;
-  kind: 'link' | 'direct' | 'rer' | 'serve';
+  kind: 'link' | 'direct' | 'rer' | 'serve' | 'time';
+  /** temps à tenir, pour un défi `time` */
+  minutes?: number;
+  /** étape d'une histoire d'habitant : qui demande, et son récit */
+  story?: { key: string; who: string; role: string; avatar: string; step: number; of: number; text: string };
   /** habitants qui attendent, pour une demande `serve` */
   pop?: number;
   mode?: Mode;
@@ -36,6 +43,14 @@ export interface RequestsState {
   /** mois à partir duquel une nouvelle demande peut arriver */
   nextAt: number;
   seed: number;
+  /** histoire d'habitant en cours */
+  story?: StoryState;
+  /** mois à partir duquel une nouvelle histoire peut commencer */
+  storyAt?: number;
+  /** histoires menées au bout */
+  stories?: string[];
+  /** défis de trajet réussis */
+  timed?: number;
 }
 
 export function newRequestsState(seed = Math.floor(Math.random() * 2 ** 31)): RequestsState {
@@ -123,6 +138,10 @@ export function isSatisfied(lines: Line[], req: Request, city?: CityData): boole
     );
   }
   const a = req.a!;
+  if (req.kind === 'time') {
+    const t = travelMinutes(lines, a, req.b);
+    return t !== null && t <= (req.minutes ?? 0);
+  }
   if (req.kind === 'direct') return lines.some((l) => l.mode === req.mode && serves(l, a) && serves(l, req.b));
   // de proche en proche, par les correspondances
   const reached = new Set(lines.filter((l) => serves(l, a)));
@@ -140,15 +159,26 @@ export function isSatisfied(lines: Line[], req: Request, city?: CityData): boole
   return false;
 }
 
+/**
+ * Temps demandé pour un défi de trajet : tenable par une ligne assez directe du meilleur mode débloqué,
+ * mais pas par un bus qui flâne ni par une chaîne de correspondances.
+ */
+export function timeGoal(unlocked: Mode[], distM: number): number {
+  const best: Mode = unlocked.includes('metro') ? 'metro' : unlocked.includes('tram') ? 'tram' : 'bus';
+  const bus = idealMinutes('bus', distM);
+  if (best === 'bus') return Math.ceil(bus * 1.15 + 1);
+  return Math.ceil(Math.min(bus * 0.9, idealMinutes(best, distM) * 1.3 + 2));
+}
+
 export function requestReward(kind: Request['kind'], mode: Mode, distM: number): number {
   const r = BALANCE.requests.reward;
   if (kind === 'rer') return r.rer;
-  const [base, perM] = kind === 'direct' && mode !== 'bus' ? r[mode as 'tram' | 'metro'] : r.link;
+  const [base, perM] = (kind === 'direct' || kind === 'time') && mode !== 'bus' ? r[mode as 'tram' | 'metro'] : r.link;
   return Math.round((base + perM * distM) / 1000) * 1000;
 }
 
 /** Générateur pseudo-aléatoire reproductible : renvoie la valeur et la graine suivante. */
-function next(seed: number): [number, number] {
+export function next(seed: number): [number, number] {
   // mulberry32 : bien mélangé même pour des graines voisines
   const state = (seed + 0x6d2b79f5) | 0;
   let t = Math.imul(state ^ (state >>> 15), 1 | state);
@@ -226,6 +256,29 @@ export function generateRequest(
     }
     return null;
   };
+
+  // un défi de trajet : le même genre de liaison, mais montre en main
+  const againstTheClock = () => {
+    const hubs = activityHubs(city);
+    if (quartiers.length === 0 || hubs.length === 0) return null;
+    const best: Mode = unlocked.includes('metro') ? 'metro' : unlocked.includes('tram') ? 'tram' : 'bus';
+    const { minDistM, maxDistM } = BALANCE.requests;
+    for (let attempt = 0; attempt < 60; attempt++) {
+      const a = pick(quartiers);
+      const b = pick(hubs);
+      const dist = Math.hypot(a.x - b.x, a.y - b.y);
+      if (a.name === b.name || dist < minDistM || dist > maxDistM) continue;
+      if (!router.snap('bus', [a.x, a.y]) || !router.snap('bus', [b.x, b.y])) continue;
+      const bonus = best === 'bus' ? Math.round((requestReward('link', 'bus', dist) * 1.5) / 1000) * 1000 : requestReward('time', best, dist);
+      const req: Request = { id, kind: 'time', a, b, minutes: timeGoal(unlocked, dist), reward: bonus };
+      if (fresh(req)) return req;
+    }
+    return null;
+  };
+  if (rnd() < BALANCE.requests.timeChance) {
+    const challenge = againstTheClock();
+    if (challenge) return challenge;
+  }
 
   return rnd() < BALANCE.requests.serveChance ? (waiting() ?? towardsHub()) : (towardsHub() ?? waiting());
 }
