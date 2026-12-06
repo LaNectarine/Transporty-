@@ -32,7 +32,7 @@ try {
   await page.mouse.move(720, 450);
   await page.mouse.wheel(0, 3000);
   await page.waitForTimeout(1500);
-  await page.mouse.click(720, 130);
+  await page.mouse.click(40, 150);
   await page.waitForTimeout(200);
   check((await page.evaluate(() => window.__debug.draftStops())) === 3, 'un clic hors de la ville ne pose pas d’arrêt');
   check((await text('.hint')).length > 0, 'un message explique pourquoi');

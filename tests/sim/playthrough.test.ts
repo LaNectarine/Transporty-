@@ -3,9 +3,11 @@ import type { Pt } from '../../src/city/types';
 import { BALANCE } from '../../src/sim/balance';
 import { Game } from '../../src/sim/game';
 import type { Stop } from '../../src/sim/types';
-import { generateMontpellier } from '../../tools/placeholder/generate';
+import { readFileSync } from 'node:fs';
+import type { CityData } from '../../src/city/types';
 
-const city = generateMontpellier();
+// La vraie carte, telle que le jeu la charge.
+const city = JSON.parse(readFileSync('public/cities/montpellier/city.json', 'utf8')) as CityData;
 const at = (name: string): Pt => {
   const l = city.labels.find((x) => x.name === name)!;
   return [l.x, l.y];
@@ -35,11 +37,11 @@ const passMonth = (game: Game) => {
 };
 
 const NETWORK = [
-  ['Mosson', 'Cévennes', 'Écusson', 'Port Marianne'],
-  ['Hôpitaux-Facultés', 'Beaux-Arts', 'Écusson', "Prés d'Arènes"],
-  ["Croix d'Argent", 'Figuerolles', 'Gare Saint-Roch', 'Antigone', 'Millénaire'],
-  ['Estanove', 'Figuerolles', 'Écusson', 'Aiguelongue'],
-  ['Celleneuve', 'Cévennes', 'Hôpitaux-Facultés'],
+  ['Les Cévennes', 'Les Arceaux', "L'Écusson", 'Antigone', 'Port Marianne'],
+  ['Hôpitaux-Facultés', 'Boutonnet', "L'Écusson", 'Saint-Martin', "Prés d'Arènes"],
+  ["Croix d'Argent", 'Lemasson', 'Gambetta', 'Antigone', 'Le Millénaire'],
+  ['Estanove', 'Figuerolles', "L'Écusson", 'Beaux-Arts', 'Aiguelongue'],
+  ['Celleneuve', 'La Chamberte', 'Figuerolles', 'Gambetta'],
 ];
 
 describe('une partie tranquille', () => {

@@ -329,7 +329,7 @@ export function buildCity(sources: OsmElement[][], opts: ImportOptions): CityDat
   const water: Pt[][] = [];
   const parks: Pt[][] = [];
   const communeParts: Pt[][] = [];
-  const labels: { name: string; x: number; y: number }[] = [];
+  const rawLabels: { name: string; x: number; y: number; rank: number }[] = [];
   const rawBuildings: { poly: Pt[]; tags: Record<string, string> }[] = [];
 
   const pushPolygon = (into: Pt[][], pts: Pt[], minArea: number) => {
@@ -342,7 +342,10 @@ export function buildCity(sources: OsmElement[][], opts: ImportOptions): CityDat
     if (e.type === 'node') {
       if (t.place && t.name && e.lat !== undefined && e.lon !== undefined) {
         const [x, y] = xy({ lat: e.lat, lon: e.lon });
-        if (inBounds([x, y])) labels.push({ name: t.name, x: r1(x), y: r1(y) });
+        if (inBounds([x, y])) {
+          const rank = t.place === 'suburb' ? 0 : t.place === 'quarter' ? 1 : 2;
+          rawLabels.push({ name: t.name, x: r1(x), y: r1(y), rank });
+        }
       }
       continue;
     }
@@ -426,6 +429,13 @@ export function buildCity(sources: OsmElement[][], opts: ImportOptions): CityDat
       { name: 'vers Sète', x: west[0], y: west[1], pop: 40_000, dest: 0.06 },
       { name: 'vers Nîmes', x: east[0], y: east[1], pop: 60_000, dest: 0.1 },
     );
+  }
+
+  // Étiquettes : les plus importantes d'abord, sans doublon de nom ni voisin à moins de 450 m.
+  const labels: { name: string; x: number; y: number }[] = [];
+  for (const l of [...rawLabels].sort((a, b) => a.rank - b.rank)) {
+    if (labels.some((k) => k.name === l.name || Math.hypot(k.x - l.x, k.y - l.y) < 450)) continue;
+    labels.push({ name: l.name, x: l.x, y: l.y });
   }
 
   return {

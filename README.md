@@ -24,15 +24,21 @@ Entrée pour terminer une ligne, Échap pour annuler, Espace pour mettre en paus
 npm test          # tests de la simulation
 npm run build     # vérification des types + site statique dans dist/
 npm run e2e       # parcours complet dans un navigateur (nécessite Playwright sur la machine)
-npm run gen:city  # régénère la ville provisoire
+npm run import:city  # reconstruit la ville depuis data/osm
+npm run gen:city     # remplace la ville par l'ancienne version dessinée à la main
 ```
 
 - `src/sim` : règles du jeu, sans dépendance à l'affichage. Tous les réglages sont dans `src/sim/balance.ts`.
 - `src/render` : affichage 3D (Three.js). `src/ui` : interface.
 - `docs/superpowers/specs` : document de conception.
 
-## Carte provisoire
+## Carte
 
-La Montpellier actuelle est **provisoire** : quartiers, population et tracés sont placés de mémoire par
-`tools/placeholder`. Elle sera remplacée par les données OpenStreetMap réelles ; le jeu lit déjà la ville
-dans le format (`src/city/types.ts`) que produira ce futur script.
+La carte de Montpellier vient d'OpenStreetMap (© les contributeurs d'OpenStreetMap, licence ODbL). Les exports
+Overpass sont dans `data/osm/` et `npm run import:city` en tire `public/cities/montpellier/city.json`
+(format décrit dans `src/city/types.ts`) : rues, voies ferrées, eau, parcs, bâtiments, et une estimation
+des habitants et des destinations par case de 250 m à partir des bâtiments.
+
+Il manque encore les bâtiments du quart nord-ouest (Mosson, Hôpitaux-Facultés) : les rues y sont, pas les immeubles.
+
+`npm run gen:city` réécrit ce fichier avec l'ancienne ville dessinée à la main (`tools/placeholder`).
