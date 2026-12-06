@@ -370,7 +370,7 @@ export function buildCity(sources: OsmElement[][], opts: ImportOptions): CityDat
     if (e.type === 'relation') {
       if (t.type === 'route' && (t.route === 'tram' || t.route === 'bus') && opts.transit && t.ref) {
         const owner = `${t.network ?? ''} ${t.operator ?? ''}`;
-        if (t.route === 'bus' && owner.trim() && !opts.transit.network.test(owner)) continue;
+        if (t.route === 'bus' && !opts.transit.network.test(owner)) continue;
         const key = `${t.route}:${t.ref}`;
         let entry = routes.get(key);
         if (!entry) {
