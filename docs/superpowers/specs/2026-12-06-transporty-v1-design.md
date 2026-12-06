@@ -1,6 +1,6 @@
 # Transporty v1 — document de conception
 
-Date : 2026-12-06 · Statut : en attente de validation
+Date : 2026-12-06 · Statut : validé (données : démarrage sur une Montpellier provisoire, issue 2)
 
 ## Intention
 
