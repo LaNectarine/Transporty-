@@ -17,6 +17,7 @@ export function createLinePanel(
   opts: {
     onSelect(lineId: number | null): void;
     onExtend(lineId: number): void;
+    onMove(lineId: number): void;
     warn(message: string): void;
     /** modes à masquer sur la carte */
     onHidden(modes: ReadonlySet<Mode>): void;
@@ -132,13 +133,15 @@ export function createLinePanel(
     const actions = el('div', 'actions');
     const extend = el('button', '', 'Prolonger');
     extend.addEventListener('click', () => opts.onExtend(line.id));
-    const del = el('button', 'soft-danger', confirmDelete.armed() ? `Confirmer (+${euros(refund(line))})` : 'Supprimer');
+    const del = el('button', 'soft-danger wide', confirmDelete.armed() ? `Confirmer (+${euros(refund(line))})` : 'Supprimer');
     del.addEventListener('click', () => {
       const step = confirmDelete.press();
       if (step === 'armed') render();
       else if (step === 'confirmed') game.deleteLine(line.id);
     });
-    actions.append(extend, del);
+    const move = el('button', '', 'Déplacer un arrêt', { 'data-action': 'move-stop' });
+    move.addEventListener('click', () => opts.onMove(line.id));
+    actions.append(extend, move, del);
     panel.appendChild(actions);
   };
 

@@ -16,6 +16,8 @@ export interface BuildToolUi {
 export interface BuildTool {
   start(mode: Mode): void;
   startExtend(lineId: number): void;
+  /** Déplacer un arrêt d'une ligne : on clique l'arrêt, puis son nouvel emplacement. */
+  startMove(lineId: number): void;
   cancel(): void;
   active(): Mode | null;
   draftStops(): number;
@@ -38,6 +40,8 @@ const REASONS: Record<Exclude<ActionResult, { ok: true }>['reason'], string> = {
 export function createBuildTool(view: View, game: Game, lines: LinesView, ui: BuildToolUi): BuildTool {
   let mode: Mode | null = null;
   let extending: number | null = null;
+  /** ligne dont on déplace un arrêt, et l'arrêt choisi (null tant qu'on ne l'a pas cliqué) */
+  let moving: { lineId: number; index: number | null } | null = null;
   let stops: Stop[] = [];
   let path: Pt[] = [];
   let hover: Stop | null = null;
@@ -45,6 +49,13 @@ export function createBuildTool(view: View, game: Game, lines: LinesView, ui: Bu
 
   const instructions = () => {
     if (!mode) return ui.hint(null);
+    if (moving) {
+      return ui.hint(
+        moving.index === null
+          ? 'Cliquez sur l’arrêt à déplacer · Échap pour terminer'
+          : 'Cliquez sur son nouvel emplacement · Échap pour annuler',
+      );
+    }
     if (extending !== null) {
       return ui.hint('Cliquez pour prolonger la ligne depuis son extrémité la plus proche · Échap pour terminer');
     }
@@ -70,6 +81,7 @@ export function createBuildTool(view: View, game: Game, lines: LinesView, ui: Bu
   const reset = () => {
     mode = null;
     extending = null;
+    moving = null;
     stops = [];
     path = [];
     hover = null;
@@ -81,12 +93,29 @@ export function createBuildTool(view: View, game: Game, lines: LinesView, ui: Bu
   };
 
   const finish = () => {
-    if (!mode || extending !== null) return;
+    if (!mode || extending !== null || moving) return;
     const res = game.createLine(mode, stops);
     if (!res.ok) return ui.hint(REASONS[res.reason], true);
     const id = res.lineId!;
     reset();
     ui.onLineCreated(id);
+  };
+
+  /** Arrêt de la ligne en cours de modification le plus proche du pointeur, s'il est à portée. */
+  const stopAt = (e: PointerEvent | MouseEvent): number | null => {
+    const line = moving && game.state.lines.find((l) => l.id === moving!.lineId);
+    const p = groundPoint(view, e.clientX, e.clientY);
+    if (!line || !p) return null;
+    let best: number | null = null;
+    let bestD = Math.max(60, view.rig.distance() * 0.03);
+    line.stops.forEach((s, i) => {
+      const d = Math.hypot(s.x - p[0], s.y - p[1]);
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    });
+    return best;
   };
 
   const snapAt = (e: PointerEvent | MouseEvent): Stop | null => {
@@ -96,6 +125,28 @@ export function createBuildTool(view: View, game: Game, lines: LinesView, ui: Bu
 
   view.canvas.addEventListener('pointermove', (e) => {
     if (!mode || e.buttons !== 0) return;
+    if (moving) {
+      const line = game.state.lines.find((l) => l.id === moving!.lineId);
+      if (!line) return reset();
+      if (moving.index === null) {
+        // on désigne l'arrêt survolé
+        const i = stopAt(e);
+        lines.setDraft(mode, [], null, i === null ? null : line.stops[i]);
+        return;
+      }
+      hover = snapAt(e);
+      const preview = hover ? game.movePreview(moving.lineId, moving.index, hover) : null;
+      lines.setDraft(mode, [], preview?.path ?? null, hover);
+      if (preview) {
+        const tooDear = preview.cost > game.state.money;
+        ui.hint(
+          (preview.cost > 0 ? `Déplacer ici : ${euros(preview.cost)} d'allongement` : 'Déplacer ici : sans frais') +
+            (tooDear ? ' — budget insuffisant' : ' · cliquez pour valider') + ' · Échap pour annuler',
+          tooDear,
+        );
+      } else instructions();
+      return;
+    }
     hover = snapAt(e);
     hoverPath = null;
     if (extending !== null) {
@@ -114,6 +165,23 @@ export function createBuildTool(view: View, game: Game, lines: LinesView, ui: Bu
 
   view.canvas.addEventListener('pointerup', (e) => {
     if (!mode || e.button !== 0 || view.rig.dragged()) return;
+    if (moving) {
+      if (!game.state.lines.some((l) => l.id === moving!.lineId)) return reset();
+      if (moving.index === null) {
+        const i = stopAt(e);
+        if (i === null) return ui.hint('Cliquez plus près d’un arrêt de la ligne.', true);
+        moving.index = i;
+        return instructions();
+      }
+      const target = snapAt(e);
+      if (!target) return ui.hint(SNAP_HELP[mode], true);
+      const res = game.moveStop(moving.lineId, moving.index, target);
+      lines.setDraft(mode, [], null, null);
+      if (!res.ok) return ui.hint(res.reason === 'invalid' ? 'Trop près d’un arrêt voisin.' : REASONS[res.reason], true);
+      // on peut enchaîner sur un autre arrêt
+      moving.index = null;
+      return instructions();
+    }
     const stop = snapAt(e);
     if (!stop) return ui.hint(SNAP_HELP[mode], true);
 
@@ -142,16 +210,16 @@ export function createBuildTool(view: View, game: Game, lines: LinesView, ui: Bu
   });
 
   view.canvas.addEventListener('dblclick', () => {
-    if (mode && extending === null && stops.length >= 2) finish();
+    if (mode && extending === null && !moving && stops.length >= 2) finish();
   });
 
   window.addEventListener('keydown', (e) => {
     if (!mode) return;
     if (e.key === 'Escape') reset();
     else if (e.key === 'Enter') {
-      if (extending !== null) reset();
+      if (extending !== null || moving) reset();
       else finish();
-    } else if (e.key === 'Backspace' && extending === null && stops.length) {
+    } else if (e.key === 'Backspace' && extending === null && !moving && stops.length) {
       stops = stops.slice(0, -1);
       path = stops.length > 1 ? (game.router.route(mode, stops)?.path ?? []) : [];
       redraw();
@@ -169,7 +237,7 @@ export function createBuildTool(view: View, game: Game, lines: LinesView, ui: Bu
   return {
     start(m) {
       if (!game.state.unlocked.includes(m)) return;
-      if (mode === m && extending === null) return reset(); // second appui : on range l'outil
+      if (mode === m && extending === null && !moving) return reset(); // second appui : on range l'outil
       begin(m);
       if (!game.canBuild()) ui.hint('Le budget est dans le rouge : attendez de repasser en positif pour construire.', true);
       else instructions();
@@ -179,6 +247,13 @@ export function createBuildTool(view: View, game: Game, lines: LinesView, ui: Bu
       if (!line) return;
       begin(line.mode);
       extending = lineId;
+      instructions();
+    },
+    startMove(lineId) {
+      const line = game.state.lines.find((l) => l.id === lineId);
+      if (!line) return;
+      begin(line.mode);
+      moving = { lineId, index: null };
       instructions();
     },
     cancel: reset,

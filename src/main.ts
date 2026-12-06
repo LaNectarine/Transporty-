@@ -66,6 +66,7 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
   const panel = createLinePanel(ui, game, {
     onSelect: (id) => lines.setSelected(id),
     onExtend: (id) => tool.startExtend(id),
+    onMove: (id) => tool.startMove(id),
     warn: (message) => toasts.show(message, '', 4),
     onHidden: (modes) => lines.setHidden(modes),
   });

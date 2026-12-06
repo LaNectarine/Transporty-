@@ -304,3 +304,55 @@ describe('gratuité', () => {
     expect(game.state.free).toEqual({ offered: false, on: false, months: 0, done: false });
   });
 });
+
+describe('déplacer un arrêt', () => {
+  const setup = () => {
+    const game = new Game(avenue());
+    const id = game.createLine('bus', [stop(0), stop(2), stop(4)]).lineId!;
+    return { game, id };
+  };
+
+  it('déplace un arrêt intermédiaire sans frais quand la ligne ne s’allonge pas', () => {
+    const { game, id } = setup();
+    const money = game.state.money;
+    expect(game.movePreview(id, 1, stop(3))).toMatchObject({ cost: 0, lengthM: 1000 });
+    expect(game.moveStop(id, 1, stop(3)).ok).toBe(true);
+    const line = game.state.lines[0];
+    expect(line.stops.map((s) => s.x)).toEqual([stop(0).x, stop(3).x, stop(4).x]);
+    expect(game.state.money).toBe(money);
+  });
+
+  it('fait payer l’allongement, et seulement lui', () => {
+    const { game, id } = setup();
+    const money = game.state.money;
+    const preview = game.movePreview(id, 2, stop(7))!;
+    expect(preview.cost).toBe(extendCost('bus', 750, 0));
+    game.moveStop(id, 2, stop(7));
+    expect(game.state.lines[0].lengthM).toBe(1750);
+    expect(game.state.money).toBe(money - preview.cost);
+    // raccourcir ne rembourse pas
+    game.moveStop(id, 2, stop(4));
+    expect(game.state.money).toBe(money - preview.cost);
+  });
+
+  it('refuse un arrêt collé à son voisin, hors réseau, ou trop cher', () => {
+    const { game, id } = setup();
+    expect(game.movePreview(id, 1, stop(0))).toBeNull();
+    expect(game.moveStop(id, 1, stop(0))).toEqual({ ok: false, reason: 'invalid' });
+    expect(game.moveStop(id, 1, { x: 9000, y: 9000 })).toEqual({ ok: false, reason: 'no-route' });
+    expect(game.moveStop(id, 7, stop(3))).toEqual({ ok: false, reason: 'invalid' });
+    game.state.money = 10;
+    expect(game.moveStop(id, 2, stop(13))).toEqual({ ok: false, reason: 'funds' });
+    expect(game.state.lines[0].stops.map((s) => s.x)).toEqual([stop(0).x, stop(2).x, stop(4).x]);
+  });
+
+  it('recalcule la fréquentation', () => {
+    const { game, id } = setup();
+    const events = record(game);
+    const before = game.stats.perLine.get(id)!.demand;
+    game.moveStop(id, 1, stop(3));
+    game.moveStop(id, 0, stop(2)); // on quitte le quartier habité
+    expect(game.stats.perLine.get(id)!.demand).toBeLessThan(before);
+    expect(events.some((e) => e.type === 'changed')).toBe(true);
+  });
+});

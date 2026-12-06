@@ -306,6 +306,38 @@ export class Game {
     return { ok: true, lineId };
   }
 
+  /**
+   * Ce que donnerait le déplacement de l'arrêt n° `index` : nouveau tracé et prix.
+   * On ne paie que l'allongement de la ligne ; la raccourcir ne coûte rien.
+   */
+  movePreview(lineId: number, index: number, stop: Stop): { cost: number; path: Pt[]; stops: Stop[]; lengthM: number } | null {
+    const line = this.line(lineId);
+    if (!line || !Number.isInteger(index) || index < 0 || index >= line.stops.length) return null;
+    const stops = line.stops.map((s, i) => (i === index ? { x: stop.x, y: stop.y } : s));
+    if (!validStops(stops)) return null;
+    const route = this.router.route(line.mode, stops);
+    if (!route) return null;
+    const added = Math.max(0, route.lengthM - line.lengthM);
+    return { cost: extendCost(line.mode, added, 0), path: route.path, stops, lengthM: route.lengthM };
+  }
+
+  moveStop(lineId: number, index: number, stop: Stop): ActionResult {
+    const line = this.line(lineId);
+    if (!line || !Number.isInteger(index) || index < 0 || index >= line.stops.length) return { ok: false, reason: 'invalid' };
+    const preview = this.movePreview(lineId, index, stop);
+    if (!preview) {
+      const stops = line.stops.map((s, i) => (i === index ? stop : s));
+      return { ok: false, reason: validStops(stops) ? 'no-route' : 'invalid' };
+    }
+    if (!this.canPay(preview.cost)) return { ok: false, reason: 'funds' };
+    this.state.money -= preview.cost;
+    line.stops = preview.stops;
+    line.path = preview.path;
+    line.lengthM = preview.lengthM;
+    this.networkChanged();
+    return { ok: true, lineId };
+  }
+
   setVehicles(lineId: number, n: number): ActionResult {
     const line = this.line(lineId);
     if (!line || !Number.isInteger(n) || n < 1) return { ok: false, reason: 'invalid' };

@@ -777,3 +777,12 @@ button.primary:hover:not(:disabled) {
 .hud .free.deficit {
   background: #d9735c;
 }
+
+.actions .wide {
+  grid-column: 1 / -1;
+}
+
+.actions button {
+  font-size: 13px;
+  padding: 8px 6px;
+}
