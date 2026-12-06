@@ -1,6 +1,6 @@
 import type { Game } from '../sim/game';
 import type { Request } from '../sim/requests';
-import { el, euros } from './dom';
+import { el, euros, int } from './dom';
 
 const WHO: Record<string, string> = {
   gare: 'Les voyageurs',
@@ -12,16 +12,19 @@ const WHO: Record<string, string> = {
   culture: 'Les spectateurs',
   mairie: 'Les agents de la mairie',
   centre: 'Les promeneurs',
+  activites: 'Les salariés',
 };
 const MODE_WORD: Record<string, string> = { bus: 'bus', tram: 'tram', metro: 'métro', rer: 'RER' };
 
 export function requestTitle(req: Request): string {
+  if (req.kind === 'serve') return `Desservir ${req.b.name}`;
   return req.kind === 'rer' ? `RER ${req.b.name}` : `${req.a!.name} ↔ ${req.b.name}`;
 }
 
 export function requestText(req: Request): string {
+  if (req.kind === 'serve') return `${int(req.pop ?? 0)} habitants attendent encore un arrêt près de chez eux.`;
   if (req.kind === 'rer') return 'Les habitants rêvent d’escapades : amenez un RER jusqu’au bord de la carte.';
-  const who = WHO[req.a?.kind ?? ''] ?? WHO[req.b.kind ?? ''] ?? 'Les habitants';
+  const who = WHO[req.b.kind ?? ''] ?? 'Les habitants';
   return req.kind === 'direct'
     ? `${who} demandent un ${MODE_WORD[req.mode!]} direct.`
     : `${who} demandent une liaison, correspondances permises.`;

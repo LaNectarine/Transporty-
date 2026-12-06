@@ -47,13 +47,13 @@ function isState(s: unknown): s is GameState {
           (q) =>
             !!q &&
             Number.isInteger(q.id) &&
-            ['link', 'direct', 'rer'].includes(q.kind) &&
+            ['link', 'direct', 'rer', 'serve'].includes(q.kind) &&
             Number.isFinite(q.reward) &&
             !!q.b &&
             typeof q.b.name === 'string' &&
             Number.isFinite(q.b.x) &&
             Number.isFinite(q.b.y) &&
-            (q.kind === 'rer' || (!!q.a && typeof q.a.name === 'string' && Number.isFinite(q.a.x) && Number.isFinite(q.a.y))) &&
+            (q.kind === 'rer' || q.kind === 'serve' || (!!q.a && typeof q.a.name === 'string' && Number.isFinite(q.a.x) && Number.isFinite(q.a.y))) &&
             (q.kind !== 'direct' || MODES.includes(q.mode!)),
         ))) &&
     (st.free === undefined ||

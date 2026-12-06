@@ -2,10 +2,14 @@ import { describe, expect, it } from 'vitest';
 import type { CityData, Pt } from '../../src/city/types';
 import { BALANCE } from '../../src/sim/balance';
 import { Game, newGameState, type GameEvent } from '../../src/sim/game';
-import { generateRequest, isSatisfied, newRequestsState, requestReward, type Request } from '../../src/sim/requests';
+import { activityHubs, generateRequest, isSatisfied, newRequestsState, requestReward, residentsAround, type Request } from '../../src/sim/requests';
 import { loadGame, saveGame } from '../../src/sim/save';
 import type { Line, Stop } from '../../src/sim/types';
+import { afterEach } from 'vitest';
 import { toyCity } from './helpers';
+
+const requestRules = { ...BALANCE.requests };
+afterEach(() => void Object.assign(BALANCE.requests, requestRules));
 
 /** Avenue est-ouest de 6 km (y = 125), un quartier à chaque bout et un au milieu. */
 function city(): CityData {
@@ -131,5 +135,68 @@ describe('demandes des habitants', () => {
     const loaded = loadGame(storage, 'jouet');
     expect(loaded).not.toBeNull();
     expect(new Game(city(), loaded!).state.requests.active).toEqual([]);
+  });
+
+  describe('pôles d’activité et habitants sans transport', () => {
+    /** Comme `city()`, avec 4 000 habitants à l'est et une zone d'emplois sans nom vers x = 1 625. */
+    const lively = () => {
+      const c = city();
+      c.grid.pop[23] = 4000;
+      c.grid.dest[6] = 0.4;
+      return c;
+    };
+
+    it('les pôles réunissent les lieux connus et les zones où se concentrent les destinations', () => {
+      const hubs = activityHubs(lively());
+      expect(hubs.map((h) => h.name)).toEqual(['La Gare', "Zone d'activités · Ouest"]);
+      expect(hubs[1]).toMatchObject({ kind: 'activites', y: 125 });
+      expect(Math.abs(hubs[1].x - 1625)).toBeLessThanOrEqual(250);
+    });
+
+    it('une liaison part toujours d’un quartier et mène à un pôle', () => {
+      const c = lively();
+      const game = new Game(c);
+      const hubs = activityHubs(c).map((h) => h.name);
+      BALANCE.requests.serveChance = 0;
+      for (let seed = 1; seed < 30; seed++) {
+        const req = generateRequest(c, game.router, [], ['bus'], newRequestsState(seed))!;
+        expect(req.kind).toBe('link');
+        expect(['Ouest', 'Est']).toContain(req.a!.name);
+        expect(hubs).toContain(req.b.name);
+      }
+    });
+
+    it('demande de desservir un quartier habité sans arrêt, et s’en satisfait quand il est couvert', () => {
+      const c = lively();
+      const game = new Game(c);
+      BALANCE.requests.serveChance = 1;
+      const req = generateRequest(c, game.router, [], ['bus'], newRequestsState(3))!;
+      expect(req).toMatchObject({ kind: 'serve', pop: 4000 });
+      expect(req.b.name).toBe('Est');
+      expect(req.reward).toBe(31_000);
+      expect(residentsAround(c, [], req.b)).toEqual({ pop: 4000, served: 0 });
+      expect(isSatisfied([], req, c)).toBe(false);
+      expect(isSatisfied([line(1, 'bus', [125, 3125])], req, c)).toBe(false);
+      const served = [line(1, 'bus', [3125, 5875])];
+      expect(isSatisfied(served, req, c)).toBe(true);
+      // une fois le quartier desservi, on ne le redemande plus : il reste les pôles
+      for (let seed = 1; seed < 20; seed++) {
+        expect(generateRequest(c, game.router, served, ['bus'], newRequestsState(seed))?.kind).not.toBe('serve');
+      }
+    });
+
+    it('en partie : desservir le quartier verse la prime', () => {
+      BALANCE.requests.serveChance = 1;
+      const game = new Game(lively(), { ...newGameState('jouet'), requests: newRequestsState(3) });
+      for (let i = 0; i < BALANCE.requests.firstMonth; i++) passMonth(game);
+      const req = game.state.requests.active[0];
+      expect(req.kind).toBe('serve');
+      const before = game.state.money;
+      const stops = [at(4875), at(5875)];
+      const cost = game.preview('bus', stops)!.cost;
+      game.createLine('bus', stops);
+      expect(game.state.money).toBeCloseTo(before - cost + req.reward, 0);
+      expect(game.state.requests.done).toBe(1);
+    });
   });
 });

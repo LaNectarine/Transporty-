@@ -1,5 +1,6 @@
 import type { CityData } from '../city/types';
 import { BALANCE } from './balance';
+import { lineCells } from './coverage';
 import type { Router } from './routing';
 import type { Line, Mode } from './types';
 
@@ -13,12 +14,15 @@ export interface RequestPoint {
 }
 
 /**
- * Souhait des habitants. `link` : pouvoir aller de a à b, correspondances comprises.
+ * Souhait des habitants. `link` : pouvoir aller du quartier a au pôle d'activité b, correspondances comprises.
  * `direct` : une ligne du mode demandé qui dessert a et b. `rer` : un RER jusqu'à la gare hors carte b.
+ * `serve` : amener un arrêt aux habitants du quartier b, encore sans transport.
  */
 export interface Request {
   id: number;
-  kind: 'link' | 'direct' | 'rer';
+  kind: 'link' | 'direct' | 'rer' | 'serve';
+  /** habitants qui attendent, pour une demande `serve` */
+  pop?: number;
   mode?: Mode;
   a?: RequestPoint;
   b: RequestPoint;
@@ -38,8 +42,68 @@ export function newRequestsState(seed = Math.floor(Math.random() * 2 ** 31)): Re
   return { active: [], done: 0, nextId: 1, nextAt: BALANCE.requests.firstMonth, seed };
 }
 
-export function requestPoints(city: CityData): RequestPoint[] {
-  return [...(city.places ?? []), ...city.labels.map((l) => ({ name: l.name, x: l.x, y: l.y }))];
+const hubCache = new WeakMap<CityData, RequestPoint[]>();
+
+/**
+ * Pôles d'activité de la ville : ses lieux connus, complétés par les zones où se concentrent
+ * les destinations (emplois, commerces, études) et qui n'ont pas de lieu connu à proximité.
+ */
+export function activityHubs(city: CityData): RequestPoint[] {
+  const cached = hubCache.get(city);
+  if (cached) return cached;
+  const hubs: RequestPoint[] = [...(city.places ?? [])];
+  const g = city.grid;
+  const zones: { x: number; y: number; dest: number }[] = [];
+  for (let r = 0; r < g.rows; r++) {
+    for (let c = 0; c < g.cols; c++) {
+      let dest = 0;
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          const rr = r + dr;
+          const cc = c + dc;
+          if (rr >= 0 && rr < g.rows && cc >= 0 && cc < g.cols) dest += g.dest[rr * g.cols + cc];
+        }
+      }
+      if (dest > 0) zones.push({ x: g.originX + (c + 0.5) * g.cell, y: g.originY + (r + 0.5) * g.cell, dest });
+    }
+  }
+  zones.sort((a, b) => b.dest - a.dest);
+  let added = 0;
+  for (const z of zones) {
+    if (added >= BALANCE.requests.activityZones) break;
+    if (hubs.some((h) => Math.hypot(h.x - z.x, h.y - z.y) < 900)) continue;
+    let near = city.labels[0];
+    for (const l of city.labels) {
+      if (!near || Math.hypot(l.x - z.x, l.y - z.y) < Math.hypot(near.x - z.x, near.y - z.y)) near = l;
+    }
+    const name = near ? `Zone d'activités · ${near.name}` : "Zone d'activités";
+    if (hubs.some((h) => h.name === name)) continue;
+    hubs.push({ name, x: z.x, y: z.y, kind: 'activites' });
+    added++;
+  }
+  hubCache.set(city, hubs);
+  return hubs;
+}
+
+/** Habitants dans un rayon de `BALANCE.requests.serveRadiusM` autour d'un point, et part déjà desservie. */
+export function residentsAround(city: CityData, lines: Line[], p: { x: number; y: number }): { pop: number; served: number } {
+  const g = city.grid;
+  const radius = BALANCE.requests.serveRadiusM;
+  const covered = new Set<number>();
+  for (const l of lines) for (const c of lineCells(city, l)) covered.add(c);
+  let pop = 0;
+  let servedPop = 0;
+  for (let r = 0; r < g.rows; r++) {
+    for (let c = 0; c < g.cols; c++) {
+      const cx = g.originX + (c + 0.5) * g.cell;
+      const cy = g.originY + (r + 0.5) * g.cell;
+      if (Math.hypot(cx - p.x, cy - p.y) > radius) continue;
+      const i = r * g.cols + c;
+      pop += g.pop[i];
+      if (covered.has(i)) servedPop += g.pop[i];
+    }
+  }
+  return { pop, served: pop > 0 ? servedPop / pop : 1 };
 }
 
 const serves = (line: Line, p: RequestPoint) => {
@@ -50,7 +114,9 @@ const serves = (line: Line, p: RequestPoint) => {
 const transfer = (a: Line, b: Line) =>
   a.stops.some((s) => b.stops.some((t) => Math.hypot(s.x - t.x, s.y - t.y) <= BALANCE.transferDistM));
 
-export function isSatisfied(lines: Line[], req: Request): boolean {
+/** `city` n'est nécessaire que pour les demandes `serve`. */
+export function isSatisfied(lines: Line[], req: Request, city?: CityData): boolean {
+  if (req.kind === 'serve') return !!city && residentsAround(city, lines, req.b).served >= BALANCE.requests.serveGoal;
   if (req.kind === 'rer') {
     return lines.some(
       (l) => l.mode === 'rer' && l.stops.some((s) => Math.hypot(s.x - req.b.x, s.y - req.b.y) <= BALANCE.offMapLinkDistM),
@@ -83,8 +149,11 @@ export function requestReward(kind: Request['kind'], mode: Mode, distM: number):
 
 /** Générateur pseudo-aléatoire reproductible : renvoie la valeur et la graine suivante. */
 function next(seed: number): [number, number] {
-  const s = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
-  return [s / 0x80000000, s];
+  // mulberry32 : bien mélangé même pour des graines voisines
+  const state = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(state ^ (state >>> 15), 1 | state);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return [((t ^ (t >>> 14)) >>> 0) / 4294967296, state & 0x7fffffff];
 }
 
 /**
@@ -105,7 +174,7 @@ export function generateRequest(
   };
   const pick = <T>(list: T[]): T => list[Math.floor(rnd() * list.length)];
   const fresh = (req: Request) =>
-    !isSatisfied(lines, req) &&
+    !isSatisfied(lines, req, city) &&
     !state.active.some((o) => o.kind === req.kind && o.mode === req.mode && o.a?.name === req.a?.name && o.b.name === req.b.name);
   const id = state.nextId;
 
@@ -117,23 +186,46 @@ export function generateRequest(
     if (stations.length) return pick(stations);
   }
 
-  const points = requestPoints(city);
-  if (points.length < 2) return null;
-  const heavy = unlocked.filter((m) => m === 'tram' || m === 'metro');
-  const { minDistM, maxDistM } = BALANCE.requests;
-  for (let attempt = 0; attempt < 60; attempt++) {
-    const a = pick(points);
-    const b = pick(points);
-    const dist = Math.hypot(a.x - b.x, a.y - b.y);
-    if (a === b || a.name === b.name || dist < minDistM || dist > maxDistM) continue;
-    const direct = heavy.length > 0 && rnd() < BALANCE.requests.directChance;
-    const mode: Mode = direct ? pick(heavy) : 'bus';
-    // les deux lieux doivent pouvoir recevoir un arrêt
-    if (!router.snap(mode, [a.x, a.y]) || !router.snap(mode, [b.x, b.y])) continue;
-    const req: Request = direct
-      ? { id, kind: 'direct', mode, a, b, reward: requestReward('direct', mode, dist) }
-      : { id, kind: 'link', a, b, reward: requestReward('link', 'bus', dist) };
-    if (fresh(req)) return req;
-  }
-  return null;
+  const quartiers: RequestPoint[] = city.labels.map((l) => ({ name: l.name, x: l.x, y: l.y }));
+
+  // des habitants encore sans transport
+  const waiting = () => {
+    const list: Request[] = [];
+    for (const q of quartiers) {
+      const { pop, served } = residentsAround(city, lines, q);
+      if (pop < BALANCE.requests.serveMinPop || served > BALANCE.requests.serveMaxServed) continue;
+      const [base, perResident] = BALANCE.requests.reward.serve;
+      const req: Request = {
+        id, kind: 'serve', b: q, pop: Math.round(pop / 100) * 100,
+        reward: Math.round((base + perResident * pop) / 1000) * 1000,
+      };
+      if (router.snap('bus', [q.x, q.y]) && fresh(req)) list.push(req);
+    }
+    return list.length ? pick(list) : null;
+  };
+
+  // un quartier qui veut rejoindre un pôle d'activité
+  const towardsHub = () => {
+    const hubs = activityHubs(city);
+    if (quartiers.length === 0 || hubs.length === 0) return null;
+    const heavy = unlocked.filter((m) => m === 'tram' || m === 'metro');
+    const { minDistM, maxDistM } = BALANCE.requests;
+    for (let attempt = 0; attempt < 60; attempt++) {
+      const a = pick(quartiers);
+      const b = pick(hubs);
+      const dist = Math.hypot(a.x - b.x, a.y - b.y);
+      if (a.name === b.name || dist < minDistM || dist > maxDistM) continue;
+      const direct = heavy.length > 0 && rnd() < BALANCE.requests.directChance;
+      const mode: Mode = direct ? pick(heavy) : 'bus';
+      // les deux lieux doivent pouvoir recevoir un arrêt
+      if (!router.snap(mode, [a.x, a.y]) || !router.snap(mode, [b.x, b.y])) continue;
+      const req: Request = direct
+        ? { id, kind: 'direct', mode, a, b, reward: requestReward('direct', mode, dist) }
+        : { id, kind: 'link', a, b, reward: requestReward('link', 'bus', dist) };
+      if (fresh(req)) return req;
+    }
+    return null;
+  };
+
+  return rnd() < BALANCE.requests.serveChance ? (waiting() ?? towardsHub()) : (towardsHub() ?? waiting());
 }

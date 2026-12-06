@@ -121,7 +121,7 @@ export class Game {
     this.stats = computeStats(this.city, this.state.lines, this.state.free.on);
     // les demandes que le réseau vient de satisfaire sont récompensées sur-le-champ
     const r = this.state.requests;
-    const granted = r.active.filter((req) => isSatisfied(this.state.lines, req));
+    const granted = r.active.filter((req) => isSatisfied(this.state.lines, req, this.city));
     r.active = r.active.filter((req) => !granted.includes(req));
     for (const request of granted) {
       r.done += 1;

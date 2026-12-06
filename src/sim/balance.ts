@@ -52,7 +52,17 @@ export interface Balance {
     directChance: number;
     rerChance: number;
     /** primes : [fixe, par mètre entre les deux lieux] */
-    reward: { link: [number, number]; tram: [number, number]; metro: [number, number]; rer: number };
+    /** part des demandes qui portent sur des habitants encore sans transport */
+    serveChance: number;
+    /** rayon du quartier concerné, habitants minimum, part desservie au-dessus de laquelle on ne demande plus, part à atteindre */
+    serveRadiusM: number;
+    serveMinPop: number;
+    serveMaxServed: number;
+    serveGoal: number;
+    /** zones d'activités ajoutées aux lieux connus */
+    activityZones: number;
+    /** `serve` : [fixe, par habitant] */
+    reward: { link: [number, number]; tram: [number, number]; metro: [number, number]; rer: number; serve: [number, number] };
   };
   /** Gratuité : l'objectif de fin de partie. */
   free: {
@@ -97,7 +107,13 @@ export const BALANCE: Balance = {
     maxDistM: 6000,
     directChance: 0.45,
     rerChance: 0.2,
-    reward: { link: [20_000, 8], tram: [80_000, 25], metro: [250_000, 80], rer: 400_000 },
+    serveChance: 0.5,
+    serveRadiusM: 500,
+    serveMinPop: 1500,
+    serveMaxServed: 0.15,
+    serveGoal: 0.4,
+    activityZones: 8,
+    reward: { link: [20_000, 8], tram: [80_000, 25], metro: [250_000, 80], rer: 400_000, serve: [15_000, 4] },
   },
   free: { unlockShare: 0.75, compensation: 0.35, demandBoost: 1.25, monthsToWin: 12 },
 };
