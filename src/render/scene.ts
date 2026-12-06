@@ -3,6 +3,8 @@ import type { CityData, Pt } from '../city/types';
 import { createCameraRig, type CameraRig } from './camera';
 import { createCityMesh, PALETTE, toWorld } from './cityMesh';
 
+import type { Sky } from './daylight';
+
 export interface View {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
@@ -11,7 +13,22 @@ export interface View {
   city: CityData;
   onFrame(cb: (dtSeconds: number) => void): void;
   setBuildingsFaded(faded: boolean): void;
+  /** Ambiance lumineuse : voir `skyAt`. */
+  setSky(sky: Sky): void;
 }
+
+const SKY = {
+  dayLight: new THREE.Color(0xffffff),
+  nightLight: new THREE.Color(0x8ea3e6),
+  dayGround: new THREE.Color(0xead9c4),
+  nightGround: new THREE.Color(0x3a3f66),
+  sun: new THREE.Color(0xfff1df),
+  moon: new THREE.Color(0x9db4ff),
+  dusk: new THREE.Color(0xffa76a),
+  dayBack: new THREE.Color(PALETTE.background),
+  nightBack: new THREE.Color(0x2c3354),
+  duskBack: new THREE.Color(0xf3b48c),
+};
 
 export function createView(container: HTMLElement, city: CityData): View {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -27,7 +44,8 @@ export function createView(container: HTMLElement, city: CityData): View {
   const fog = new THREE.Fog(PALETTE.background, 1000, 20000);
   scene.fog = fog;
 
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xead9c4, 2.2));
+  const hemi = new THREE.HemisphereLight(0xffffff, 0xead9c4, 2.2);
+  scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff1df, 1.55);
   sun.castShadow = true;
   sun.shadow.mapSize.set(4096, 4096);
@@ -117,6 +135,18 @@ export function createView(container: HTMLElement, city: CityData): View {
     rig,
     city,
     onFrame: (cb) => void callbacks.push(cb),
+    setSky({ night, dusk }) {
+      const mix = (day: number, nightValue: number) => day + (nightValue - day) * night;
+      hemi.intensity = mix(2.2, 0.8);
+      hemi.color.copy(SKY.dayLight).lerp(SKY.nightLight, night);
+      hemi.groundColor.copy(SKY.dayGround).lerp(SKY.nightGround, night);
+      sun.intensity = mix(1.55, 0.4);
+      sun.color.copy(SKY.sun).lerp(SKY.moon, night).lerp(SKY.dusk, dusk * 0.6);
+      (scene.background as THREE.Color).copy(SKY.dayBack).lerp(SKY.nightBack, night).lerp(SKY.duskBack, dusk * 0.35);
+      fog.color.copy(scene.background as THREE.Color);
+      buildingMat.userData.night.value = night;
+      container.classList.toggle('night', night > 0.5);
+    },
     setBuildingsFaded(faded: boolean) {
       buildingMat.transparent = faded;
       buildingMat.opacity = faded ? 0.22 : 1;

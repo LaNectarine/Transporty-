@@ -2,8 +2,13 @@ import './ui/styles.css';
 import { loadCity } from './city/load';
 import type { CityData } from './city/types';
 import { createLinesView } from './render/linesView';
+import { confetti } from './ui/confetti';
 import { showEnding } from './ui/ending';
+import { loadPrefs, savePrefs } from './ui/prefs';
+import { createSound } from './ui/sound';
 import { createOverlays } from './render/overlays';
+import { DAY_SECONDS, skyAt } from './render/daylight';
+import { createOpeningEffect } from './render/openingEffect';
 import { createRequestMarkers } from './render/requestMarkers';
 import { createTransitView } from './render/transitView';
 import { createRequestsPanel, requestTitle } from './ui/requestsPanel';
@@ -23,7 +28,7 @@ declare global {
   interface Window {
     __ready?: boolean;
     __game?: Game;
-    __debug?: { draftStops(): number };
+    __debug?: { draftStops(): number; setDay?(t: number): void };
   }
 }
 
@@ -81,6 +86,32 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
       : undefined,
   });
 
+  createOpeningEffect(view, game);
+
+  // réglages d'ambiance, en bas à gauche
+  const prefs = loadPrefs(storage);
+  const sound = createSound(() => prefs.sound);
+  const prefBox = el('div', 'prefs');
+  const prefButton = (key: 'cycle' | 'sound', icon: string, label: string) => {
+    const b = el('button', '', icon, { 'data-pref': key });
+    const sync = () => {
+      b.classList.toggle('off', !prefs[key]);
+      b.title = `${label} : ${prefs[key] ? 'activé' : 'désactivé'}`;
+      b.setAttribute('aria-pressed', String(prefs[key]));
+    };
+    b.addEventListener('click', () => {
+      prefs[key] = !prefs[key];
+      savePrefs(storage, prefs);
+      sync();
+    });
+    sync();
+    prefBox.appendChild(b);
+  };
+  prefButton('cycle', '☾', 'Cycle jour/nuit');
+  prefButton('sound', '♪', 'Sons');
+  ui.appendChild(prefBox);
+  let known = game.state.lines.length;
+
   const markers = createRequestMarkers(view, game);
   createRequestsPanel(ui, game, {
     onHover: (id) => markers.highlight(id),
@@ -99,6 +130,19 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
 
   let adviceMonth = -12;
   game.on((e) => {
+    if (e.type === 'changed') {
+      if (game.state.lines.length > known) sound.play('build');
+      known = game.state.lines.length;
+    } else if (e.type === 'unlock') {
+      sound.play('unlock');
+      confetti(ui);
+    } else if (e.type === 'request-done') {
+      sound.play('reward');
+      confetti(ui, 24);
+    } else if (e.type === 'completed') {
+      sound.play('finale');
+      confetti(ui, 110);
+    }
     if (e.type === 'unlock') {
       toasts.show(`Le ${MODE_NAME[e.mode]} est débloqué !`, `Votre réseau transporte plus de ${int(BALANCE.modes[e.mode].unlockRiders)} voyageurs par mois.`, 9);
     } else if (e.type === 'milestone') {
@@ -123,9 +167,19 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
     if (e.type === 'month' || e.type === 'changed') saveGame(storage, game.state);
   });
 
+  let dayClock = 0;
+  window.__debug!.setDay = (t) => void (dayClock = t * DAY_SECONDS);
+  let shownNight = -1;
   view.onFrame((dt) => {
     game.update(dt);
     hud.frame();
+    // la journée avance avec le temps du jeu ; sans le cycle, il fait toujours jour
+    dayClock += Math.min(dt, 0.25) * game.state.speed;
+    const sky = prefs.cycle ? skyAt(dayClock / DAY_SECONDS) : { night: 0, dusk: 0 };
+    if (Math.abs(sky.night - shownNight) > 0.002 || (sky.night === 0 && shownNight !== 0)) {
+      shownNight = sky.night;
+      view.setSky(sky);
+    }
   });
 
   if (!saved) {

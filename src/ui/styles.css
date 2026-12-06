@@ -33,7 +33,13 @@ html, body, #app {
   transition: opacity 0.4s;
 }
 
+.night .labels span {
+  color: rgba(255, 244, 228, 0.9);
+  text-shadow: 0 0 6px #1f2440, 0 0 3px #1f2440, 0 0 2px #1f2440;
+}
+
 .labels span {
+  transition: color 1.5s, text-shadow 1.5s;
   position: absolute;
   left: 0;
   top: 0;
@@ -690,4 +696,52 @@ button.primary:hover:not(:disabled) {
 .request small {
   font-size: 11px;
   color: var(--ink-soft);
+}
+
+/* ---------- ambiance ---------- */
+.prefs {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  display: flex;
+  gap: 6px;
+}
+
+.prefs button {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 16px;
+  background: var(--panel);
+  backdrop-filter: blur(10px);
+}
+
+.prefs button.off {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+
+.confetti {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.confetti i {
+  position: absolute;
+  top: -14px;
+  width: 9px;
+  height: 14px;
+  border-radius: 3px;
+  opacity: 0.9;
+  animation: confetti-fall linear both;
+}
+
+@keyframes confetti-fall {
+  to {
+    transform: translate(var(--drift), 105vh) rotate(var(--spin));
+    opacity: 0.6;
+  }
 }

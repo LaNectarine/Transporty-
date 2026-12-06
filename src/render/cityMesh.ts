@@ -156,11 +156,44 @@ function buildings(city: CityData): THREE.Mesh {
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
+  litWindows(mat);
   const mesh = new THREE.Mesh(geo, mat);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   mesh.renderOrder = 10;
   return mesh;
+}
+
+/**
+ * Fenêtres éclairées la nuit : un quadrillage dessiné sur les murs par le shader, dont une partie
+ * des cases s'allume selon `material.userData.night.value` (0 = jour, 1 = nuit).
+ */
+function litWindows(mat: THREE.MeshStandardMaterial): void {
+  const night = { value: 0 };
+  mat.userData.night = night;
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uNight = night;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWinPos;\nvarying vec3 vWinNormal;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWinPos = position;\nvWinNormal = normal;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uNight;\nvarying vec3 vWinPos;\nvarying vec3 vWinNormal;')
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        if (uNight > 0.001 && abs(vWinNormal.y) < 0.5) {
+          // position le long du mur et hauteur, en cases de 4 m sur 3,2 m
+          vec2 uv = vec2(vWinPos.x * -vWinNormal.z + vWinPos.z * vWinNormal.x, vWinPos.y) / vec2(4.0, 3.2);
+          vec2 cell = floor(uv);
+          vec2 f = fract(uv);
+          float pane = step(0.22, f.x) * step(f.x, 0.78) * step(0.28, f.y) * step(f.y, 0.82);
+          float lit = step(0.55, fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453));
+          // de loin, les fenêtres se fondent en une lueur moyenne au lieu de scintiller
+          float detail = clamp(1.0 - max(fwidth(uv.x), fwidth(uv.y)) * 1.6, 0.0, 1.0);
+          totalEmissiveRadiance += vec3(1.0, 0.74, 0.42) * mix(0.2, pane * lit, detail) * uNight * 1.1;
+        }`,
+      );
+  };
 }
 
 export interface CityMesh {
