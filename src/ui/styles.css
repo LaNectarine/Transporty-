@@ -1242,3 +1242,43 @@ button.primary:hover:not(:disabled) {
 .request.event .reward {
   color: #a04fae;
 }
+
+/* ---------- à bord d'un véhicule ---------- */
+.ui.riding > :not(.ride-bar):not(.voices):not(.toasts):not(.hud) {
+  display: none !important;
+}
+
+.ride-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px 8px 16px;
+  white-space: nowrap;
+}
+
+.ride-bar span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.ride-bar i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+}
+
+.ride-bar button {
+  font-size: 13px;
+  padding: 8px 14px;
+}
+
+.ride-bar small {
+  font-size: 11px;
+  color: var(--ink-soft);
+}

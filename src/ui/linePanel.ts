@@ -24,6 +24,8 @@ export function createLinePanel(
     onMove(lineId: number): void;
     onInsert(lineId: number): void;
     onRemove(lineId: number): void;
+    /** monter à bord d'un véhicule de la ligne */
+    onRide(lineId: number): void;
     warn(message: string): void;
     /** modes à masquer sur la carte */
     onHidden(modes: ReadonlySet<Mode>): void;
@@ -231,7 +233,9 @@ export function createLinePanel(
     const remove = el('button', '', 'Retirer un arrêt', { 'data-action': 'remove-stop' });
     remove.disabled = line.stops.length <= 2;
     remove.addEventListener('click', () => opts.onRemove(line.id));
-    actions.append(extend, move, insert, remove, del);
+    const ride = el('button', 'wide', '🎥 Monter à bord', { 'data-action': 'ride', title: 'Suivre un véhicule de la ligne au ras des toits' });
+    ride.addEventListener('click', () => opts.onRide(line.id));
+    actions.append(extend, move, insert, remove, ride, del);
     panel.appendChild(actions);
   };
 

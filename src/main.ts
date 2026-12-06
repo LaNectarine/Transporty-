@@ -6,6 +6,7 @@ import { confetti } from './ui/confetti';
 import { createTransitLegend } from './ui/transitLegend';
 import { makeVoice } from './sim/voices';
 import { createVoices } from './ui/voices';
+import { createRideMode } from './ui/rideMode';
 import { createPhotoMode } from './ui/photoMode';
 import { createDuelPanel, roundValue } from './ui/duelPanel';
 import { showEnding } from './ui/ending';
@@ -68,6 +69,8 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
   const hud = createHud(ui, game);
   if (city.transit?.length) createDuelPanel(ui, ui.querySelector<HTMLElement>('.hud')!, game, city.transitName ?? 'vraie ville');
 
+  const ride = createRideMode(ui, view, lines, game);
+
   const tool = createBuildTool(view, game, lines, {
     hint(message, warn = false) {
       hint.textContent = message ?? '';
@@ -81,6 +84,10 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
 
   const panel = createLinePanel(ui, game, {
     onSelect: (id) => lines.setSelected(id),
+    onRide: (id) => {
+      panel.select(null);
+      ride.board(id);
+    },
     onExtend: (id) => tool.startExtend(id),
     onMove: (id) => tool.startMove(id),
     onInsert: (id) => tool.startInsert(id),
@@ -156,6 +163,10 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
   // clic sur une ligne de la carte quand aucun outil n'est en main
   view.canvas.addEventListener('pointerup', (e) => {
     if (e.button !== 0 || tool.active() || view.rig.dragged()) return;
+    // un clic sur un véhicule : on monte à bord
+    const vehicle = lines.pickVehicle(e.clientX, e.clientY);
+    if (vehicle) return ride.board(vehicle.lineId, vehicle.index);
+    if (ride.active()) return;
     panel.select(lines.pickLine(e.clientX, e.clientY));
   });
 

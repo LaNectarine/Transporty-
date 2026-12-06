@@ -122,6 +122,11 @@ export interface LinesView {
   /** Masque sur la carte les lignes des modes donnés (elles continuent de rouler). */
   setHidden(modes: ReadonlySet<Mode>): void;
   pickLine(clientX: number, clientY: number): number | null;
+  /** Véhicule sous le curseur, s'il y en a un. */
+  pickVehicle(clientX: number, clientY: number): { lineId: number; index: number } | null;
+  /** Position et cap d'un véhicule à cet instant ; null si la ligne ou le véhicule n'existe plus. */
+  vehiclePose(lineId: number, index: number): { x: number; y: number; angle: number } | null;
+  vehicleCount(lineId: number): number;
 }
 
 export function createLinesView(view: View, game: Game): LinesView {
@@ -252,6 +257,7 @@ export function createLinesView(view: View, game: Game): LinesView {
         const p = sample(t, s);
         mesh.position.set(p.x, 3.2 * vScale, -p.y);
         mesh.rotation.y = p.angle + (back ? Math.PI : 0);
+        mesh.userData.heading = p.angle + (back ? Math.PI : 0);
         mesh.scale.setScalar(vScale);
       });
     }
@@ -269,6 +275,29 @@ export function createLinesView(view: View, game: Game): LinesView {
     setSelected(lineId) {
       selected = lineId;
       sync();
+    },
+    vehicleCount: (lineId) => visuals.get(lineId)?.vehicles.length ?? 0,
+    vehiclePose(lineId, index) {
+      const mesh = visuals.get(lineId)?.vehicles[index];
+      if (!mesh) return null;
+      return { x: mesh.position.x, y: -mesh.position.z, angle: (mesh.userData.heading as number) ?? 0 };
+    },
+    pickVehicle(clientX, clientY) {
+      const p = groundPoint(view, clientX, clientY);
+      if (!p) return null;
+      let best: { lineId: number; index: number } | null = null;
+      let bestD = Math.max(28, view.rig.distance() * 0.012);
+      for (const [lineId, visual] of visuals) {
+        if (hidden.has(visual.mode)) continue;
+        visual.vehicles.forEach((mesh, index) => {
+          const d = Math.hypot(mesh.position.x - p[0], -mesh.position.z - p[1]);
+          if (d < bestD) {
+            bestD = d;
+            best = { lineId, index };
+          }
+        });
+      }
+      return best;
     },
     pickLine(clientX, clientY) {
       const p = groundPoint(view, clientX, clientY);

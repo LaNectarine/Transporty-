@@ -17,6 +17,12 @@ export interface CameraRig {
   setIdle(idle: boolean): void;
   /** Cadre en douceur les points donnés (mètres de la carte). */
   frame(points: [number, number][]): void;
+  /**
+   * Suit un mobile de près, par l'arrière : `pose` donne sa position et son cap à chaque image, null s'il a disparu.
+   * Un déplacement à la souris ou au clavier, ou `follow(null)`, rend la main et rétablit la vue d'avant.
+   */
+  follow(pose: (() => { x: number; y: number; angle: number } | null) | null, onEnd?: () => void): void;
+  following(): boolean;
 }
 
 export function createCameraRig(canvas: HTMLCanvasElement, city: CityData): CameraRig {
@@ -31,6 +37,20 @@ export function createCameraRig(canvas: HTMLCanvasElement, city: CityData): Came
   const keys = new Set<string>();
   let drag: { button: number; x: number; y: number; moved: number } | null = null;
   let lastMoved = 0;
+  let ride: { pose: () => { x: number; y: number; angle: number } | null; onEnd?: () => void; back: { x: number; z: number; azimuth: number; tilt: number; dist: number } } | null = null;
+  const TILT_RIDE = (24 * Math.PI) / 180;
+  const leave = () => {
+    if (!ride) return;
+    const { back, onEnd } = ride;
+    ride = null;
+    target.x = back.x;
+    target.z = back.z;
+    azimuth = back.azimuth;
+    tilt = back.tilt;
+    goalDist = back.dist;
+    arriving = true;
+    onEnd?.();
+  };
 
   const clampTarget = () => {
     target.x = Math.min(city.bounds.maxX, Math.max(city.bounds.minX, target.x));
@@ -61,6 +81,7 @@ export function createCameraRig(canvas: HTMLCanvasElement, city: CityData): Came
     drag.moved += Math.abs(dx) + Math.abs(dy);
     lastMoved = drag.moved;
     if (drag.moved < 5) return;
+    leave();
     arriving = false;
     if (drag.button === 0) {
       const scale = (dist * 2 * Math.tan((camera.fov * Math.PI) / 360)) / canvas.clientHeight;
@@ -80,7 +101,7 @@ export function createCameraRig(canvas: HTMLCanvasElement, city: CityData): Came
     (e) => {
       e.preventDefault();
       arriving = false;
-      goalDist = Math.min(DIST_MAX, Math.max(DIST_MIN, goalDist * Math.exp(e.deltaY * 0.0012)));
+      goalDist = Math.min(ride ? 1600 : DIST_MAX, Math.max(ride ? 220 : DIST_MIN, goalDist * Math.exp(e.deltaY * 0.0012)));
     },
     { passive: false },
   );
@@ -96,8 +117,17 @@ export function createCameraRig(canvas: HTMLCanvasElement, city: CityData): Came
     target,
     distance: () => dist,
     dragged: () => lastMoved >= 5,
+    following: () => ride !== null,
+    follow(pose, onEnd) {
+      if (!pose) return leave();
+      const back = ride?.back ?? { x: target.x, z: target.z, azimuth, tilt, dist: goalDist };
+      ride = { pose, onEnd, back };
+      goalDist = 460;
+      arriving = true;
+    },
     frame(points) {
       if (points.length === 0) return;
+      leave();
       const xs = points.map((p) => p[0]);
       const ys = points.map((p) => p[1]);
       target.x = (Math.min(...xs) + Math.max(...xs)) / 2;
@@ -121,8 +151,23 @@ export function createCameraRig(canvas: HTMLCanvasElement, city: CityData): Came
       if (keys.has('KeyA') || keys.has('ArrowLeft')) kx -= 1;
       if (keys.has('KeyD') || keys.has('ArrowRight')) kx += 1;
       if (kx || ky) {
+        leave();
         arriving = false;
         pan(kx * speed, ky * speed);
+      }
+      if (ride) {
+        const p = ride.pose();
+        if (!p) leave();
+        else {
+          const near = 1 - Math.exp(-dt * 5);
+          target.x += (p.x - target.x) * near;
+          target.z += (-p.y - target.z) * near;
+          // derrière le véhicule, en tournant par le plus court chemin
+          const wanted = Math.atan2(-Math.cos(p.angle), Math.sin(p.angle));
+          const turn = Math.atan2(Math.sin(wanted - azimuth), Math.cos(wanted - azimuth));
+          azimuth += turn * (1 - Math.exp(-dt * 1.4));
+          tilt += (TILT_RIDE - tilt) * (1 - Math.exp(-dt * 2));
+        }
       }
       if (keys.has('KeyQ')) azimuth += dt * 1.2;
       if (keys.has('KeyE')) azimuth -= dt * 1.2;
