@@ -14,6 +14,10 @@ export interface ModeBalance {
   /** entretien mensuel */
   upkeepVehicle: number;
   upkeepKm: number;
+  /** nombre maximal de véhicules sur une ligne : au-delà, ils se gênent */
+  maxVehicles: number;
+  /** préférence des voyageurs quand plusieurs lignes desservent le même endroit */
+  appeal: number;
   /** voyageurs mensuels du réseau nécessaires pour débloquer le mode */
   unlockRiders: number;
 }
@@ -31,6 +35,10 @@ export interface Balance {
   transferShare: number;
   transferDistM: number;
   fare: number;
+  /** frais de structure : chaque ligne coûte ce montant par mois, multiplié par le nombre de lignes du réseau */
+  overheadPerLine: number;
+  /** au-delà de ce nombre de lignes, les frais par ligne ne montent plus */
+  overheadMaxLines: number;
   /** subvention mensuelle quand toute la population est desservie */
   subsidyMax: number;
   refundShare: number;
@@ -38,6 +46,8 @@ export interface Balance {
   /** remplissage moyen d'un véhicule sur un aller-retour, en parts de sa capacité */
   turnover: number;
   offMapLinkDistM: number;
+  /** part des habitants d'une gare hors carte qui prennent réellement le RER */
+  offMapPopShare: number;
   modes: Record<Mode, ModeBalance>;
   milestones: number[];
   /** Duel avec le réseau réel : arrêts supposés tous les N mètres, quartier relié si un arrêt est à moins de R mètres, prime par manche gagnée. */
@@ -89,16 +99,19 @@ export const BALANCE: Balance = {
   transferShare: 0.3,
   transferDistM: 150,
   fare: 0.8,
+  overheadPerLine: 250,
+  overheadMaxLines: 30,
   subsidyMax: 60_000,
   refundShare: 0.5,
   serviceHoursPerMonth: 450,
   turnover: 0.3,
   offMapLinkDistM: 300,
+  offMapPopShare: 0.4,
   modes: {
-    bus: { radius: 350, capacity: 60, speedKmh: 18, speedFactor: 1.0, costKm: 8_000, costStop: 2_000, costVehicle: 25_000, upkeepVehicle: 1_500, upkeepKm: 100, unlockRiders: 0 },
-    tram: { radius: 500, capacity: 200, speedKmh: 22, speedFactor: 1.3, costKm: 64_000, costStop: 16_000, costVehicle: 150_000, upkeepVehicle: 6_000, upkeepKm: 600, unlockRiders: 150_000 },
-    metro: { radius: 700, capacity: 500, speedKmh: 35, speedFactor: 1.7, costKm: 240_000, costStop: 60_000, costVehicle: 400_000, upkeepVehicle: 14_000, upkeepKm: 2_000, unlockRiders: 350_000 },
-    rer: { radius: 1000, capacity: 900, speedKmh: 60, speedFactor: 2.0, costKm: 120_000, costStop: 30_000, costVehicle: 500_000, upkeepVehicle: 18_000, upkeepKm: 1_000, unlockRiders: 600_000 },
+    bus: { radius: 350, capacity: 60, speedKmh: 18, speedFactor: 1.0, costKm: 8_000, costStop: 2_000, costVehicle: 25_000, upkeepVehicle: 2_500, upkeepKm: 100, maxVehicles: 8, appeal: 1, unlockRiders: 0 },
+    tram: { radius: 500, capacity: 200, speedKmh: 22, speedFactor: 1.4, costKm: 100_000, costStop: 20_000, costVehicle: 200_000, upkeepVehicle: 6_000, upkeepKm: 600, maxVehicles: 10, appeal: 2.5, unlockRiders: 250_000 },
+    metro: { radius: 700, capacity: 500, speedKmh: 35, speedFactor: 2.0, costKm: 320_000, costStop: 100_000, costVehicle: 600_000, upkeepVehicle: 14_000, upkeepKm: 2_000, maxVehicles: 12, appeal: 5, unlockRiders: 500_000 },
+    rer: { radius: 1000, capacity: 900, speedKmh: 60, speedFactor: 2.0, costKm: 200_000, costStop: 60_000, costVehicle: 800_000, upkeepVehicle: 18_000, upkeepKm: 1_000, maxVehicles: 8, appeal: 5, unlockRiders: 800_000 },
   },
   milestones: [0.25, 0.5, 0.75],
   duel: { stopGapM: { bus: 350, tram: 500, metro: 800, rer: 2000 }, districtRadiusM: 400, bonus: 50000 },

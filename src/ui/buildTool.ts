@@ -39,6 +39,7 @@ const REASONS: Record<Exclude<ActionResult, { ok: true }>['reason'], string> = {
   locked: "Ce mode n'est pas encore débloqué.",
   invalid: 'Il faut au moins deux arrêts distincts.',
   'no-route': 'Pas de chemin entre ces deux arrêts.',
+  full: 'Cette ligne ne peut pas accueillir plus de véhicules.',
 };
 
 export function createBuildTool(view: View, game: Game, lines: LinesView, ui: BuildToolUi): BuildTool {

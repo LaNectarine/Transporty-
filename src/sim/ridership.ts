@@ -20,8 +20,12 @@ export function computeStats(city: CityData, lines: Line[], free = false): Netwo
   const boost = free ? BALANCE.free.demandBoost : 1;
   const g = city.grid;
   const cells = lines.map((l) => lineCells(city, l));
+  // là où plusieurs lignes passent, les habitants se répartissent selon l'attrait de chaque mode
+  const appeal = lines.map((l) => BALANCE.modes[l.mode].appeal);
   const sharers = new Map<number, number>();
-  for (const set of cells) for (const c of set) sharers.set(c, (sharers.get(c) ?? 0) + 1);
+  cells.forEach((set, i) => {
+    for (const c of set) sharers.set(c, (sharers.get(c) ?? 0) + appeal[i]);
+  });
 
   // gares hors carte reliées par chaque ligne de RER
   const links = lines.map((l) =>
@@ -36,14 +40,14 @@ export function computeStats(city: CityData, lines: Line[], free = false): Netwo
 
   const pop = lines.map((_, i) => {
     let p = 0;
-    for (const c of cells[i]) p += g.pop[c] / sharers.get(c)!;
-    for (const st of links[i]) p += st.pop / stationSharers.get(st.name)!;
+    for (const c of cells[i]) p += (g.pop[c] * appeal[i]) / sharers.get(c)!;
+    for (const st of links[i]) p += (st.pop * BALANCE.offMapPopShare) / stationSharers.get(st.name)!;
     return p;
   });
   const around = lines.map((_, i) => {
     let p = 0;
     for (const c of cells[i]) p += g.pop[c];
-    for (const st of links[i]) p += st.pop;
+    for (const st of links[i]) p += st.pop * BALANCE.offMapPopShare;
     return p;
   });
   const ownDest = lines.map((_, i) => {
@@ -53,6 +57,7 @@ export function computeStats(city: CityData, lines: Line[], free = false): Netwo
     return d;
   });
 
+  const overhead = BALANCE.overheadPerLine * Math.min(lines.length, BALANCE.overheadMaxLines);
   const perLine = new Map<number, LineStats>();
   let totalRiders = 0;
   lines.forEach((l, i) => {
@@ -77,7 +82,8 @@ export function computeStats(city: CityData, lines: Line[], free = false): Netwo
       popAround: around[i],
       destFactor,
       revenue: riders * perRider,
-      upkeep: l.vehicles * m.upkeepVehicle + lengthKm * m.upkeepKm,
+      upkeep: l.vehicles * m.upkeepVehicle + lengthKm * m.upkeepKm + overhead,
+      overhead,
     });
   });
 

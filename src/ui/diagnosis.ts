@@ -8,6 +8,8 @@ export interface Diagnosis {
   perRider: number;
   upkeepVehicles: number;
   upkeepTrack: number;
+  /** frais de structure du réseau imputés à la ligne */
+  overhead: number;
   net: number;
   /** ce qui pèse sur la ligne, du plus lourd au plus léger, avec un conseil */
   issues: { title: string; text: string }[];
@@ -50,12 +52,16 @@ export function diagnose(line: Line, st: LineStats, free: boolean): Diagnosis {
   if (st.saturated) {
     const left = st.demand - st.capacity;
     const gain = Math.min(left, perVehicle) * perRider - m.upkeepVehicle;
+    const full = line.vehicles >= m.maxVehicles;
+    const heavier = line.mode === 'bus' ? 'un tram' : line.mode === 'tram' ? 'un métro' : 'une seconde ligne';
     issues.push({
       weight: Math.max(0, gain),
       title: 'Ligne saturée',
       text:
         `${int(left)} voyageurs par mois restent à quai. ` +
-        (gain > 0
+        (full
+          ? `La ligne a déjà ses ${m.maxVehicles} véhicules, le maximum : sur ce trajet, il faut ${heavier}.`
+          : gain > 0
           ? `Un véhicule de plus rapporterait environ ${euros(gain)} par mois.`
           : 'Mais un véhicule de plus coûterait plus qu’il ne rapporterait.'),
     });
@@ -113,6 +119,7 @@ export function diagnose(line: Line, st: LineStats, free: boolean): Diagnosis {
     perRider,
     upkeepVehicles,
     upkeepTrack,
+    overhead: st.overhead,
     net,
     issues: issues.slice(0, 4).map(({ title, text }) => ({ title, text })),
   };

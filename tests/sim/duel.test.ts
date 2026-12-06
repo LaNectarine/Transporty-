@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { CityData, Pt } from '../../src/city/types';
+import { BALANCE } from '../../src/sim/balance';
 import { duel, measure, rivalMeasure } from '../../src/sim/duel';
+import { computeStats } from '../../src/sim/ridership';
 import { Game, type GameEvent } from '../../src/sim/game';
 import { loadGame, saveGame } from '../../src/sim/save';
 import type { Line } from '../../src/sim/types';
@@ -121,5 +123,30 @@ describe('personnalisation des lignes', () => {
     expect(events.some((e) => e.type === 'changed')).toBe(true);
     expect(game.recolorLine(id, 'red').ok).toBe(false);
     expect(game.state.lines[0].color).toBe('#3f7fbf');
+  });
+});
+
+describe('milieu de partie', () => {
+  it('les voyageurs préfèrent le mode le plus lourd quand deux lignes se superposent', () => {
+    const c = city();
+    const bus = { ...line('bus', [125, 1125, 2125]), id: 1 };
+    const tram = { ...line('tram', [125, 1125, 2125]), id: 2 };
+    const game = new Game(c);
+    game.state.lines.push(bus, tram);
+    const stats = computeStats(c, game.state.lines);
+    const b = stats.perLine.get(1)!;
+    const t = stats.perLine.get(2)!;
+    // sur les cellules communes, le tram prend bien plus que la moitié des habitants
+    expect(t.popCaptured).toBeGreaterThan(b.popCaptured * 2);
+  });
+
+  it('les frais de structure montent avec le nombre de lignes, jusqu’à un plafond', () => {
+    const c = city();
+    const one = computeStats(c, [line('bus', [125, 1125])]).perLine.get(1)!;
+    expect(one.overhead).toBe(BALANCE.overheadPerLine);
+    const many = Array.from({ length: BALANCE.overheadMaxLines + 10 }, (_, i) => ({ ...line('bus', [125, 1125]), id: i + 1 }));
+    const s = computeStats(c, many).perLine.get(1)!;
+    expect(s.overhead).toBe(BALANCE.overheadPerLine * BALANCE.overheadMaxLines);
+    expect(s.upkeep).toBeGreaterThan(s.overhead);
   });
 });

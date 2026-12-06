@@ -177,6 +177,10 @@ export function createLinePanel(
       money(`Recettes (${int(stats.riders)} voy. × ${d.perRider.toFixed(2).replace('.', ',')} €)`, d.revenue);
       money(`Entretien de ${line.vehicles} véhicule${line.vehicles > 1 ? 's' : ''}`, -d.upkeepVehicles);
       money('Entretien du tracé', -d.upkeepTrack);
+      if (d.overhead > 0) {
+        money(`Frais de structure (${game.state.lines.length} lignes)`, -d.overhead);
+        box.lastElementChild!.setAttribute('title', 'Plus le réseau compte de lignes, plus chacune coûte à organiser : dépôts, régulation, personnel. Quelques lignes fortes valent mieux que beaucoup de petites.');
+      }
       if (d.issues.length === 0) box.appendChild(el('p', 'fine', loss ? 'Rien de particulier à signaler.' : 'Rien à signaler : la ligne est bien réglée.'));
       for (const issue of d.issues) {
         const item = el('p', 'issue');
@@ -186,19 +190,27 @@ export function createLinePanel(
       panel.appendChild(box);
     }
     row('Longueur', `${(line.lengthM / 1000).toFixed(1).replace('.', ',')} km · ${line.stops.length} arrêts`);
-    if (stats.saturated) panel.appendChild(el('p', 'note', 'Ligne saturée — ajoutez des véhicules.'));
+    if (stats.saturated) {
+      const maxed = line.vehicles >= BALANCE.modes[line.mode].maxVehicles;
+      panel.appendChild(el('p', 'note', maxed ? 'Ligne saturée, et au maximum de véhicules : un mode plus lourd soulagerait ce trajet.' : 'Ligne saturée — ajoutez des véhicules.'));
+    }
 
     const price = BALANCE.modes[line.mode].costVehicle;
     const vehicles = el('div', 'vehicles');
     const minus = el('button', '', '−', { title: `Retirer un véhicule (+${euros(price * BALANCE.refundShare)})` });
     const plus = el('button', '', '+', { title: `Ajouter un véhicule (${euros(price)})`, 'data-action': 'add-vehicle' });
     minus.disabled = line.vehicles <= 1;
+    const cap = BALANCE.modes[line.mode].maxVehicles;
+    if (line.vehicles >= cap) {
+      plus.disabled = true;
+      plus.title = `Maximum atteint : ${cap} véhicules par ligne de ${MODE_LABEL[line.mode].toLowerCase()}`;
+    }
     minus.addEventListener('click', () => game.setVehicles(line.id, line.vehicles - 1));
     plus.addEventListener('click', () => {
       const res = game.setVehicles(line.id, line.vehicles + 1);
       if (!res.ok) opts.warn('Budget insuffisant pour un véhicule de plus.');
     });
-    const count = el('span', '', `${line.vehicles} véhicule${line.vehicles > 1 ? 's' : ''}`);
+    const count = el('span', '', `${line.vehicles} véhicule${line.vehicles > 1 ? 's' : ''} / ${cap}`);
     count.appendChild(el('small', '', `${euros(price)} l'unité`));
     vehicles.append(minus, count, plus);
     panel.appendChild(vehicles);

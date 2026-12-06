@@ -31,4 +31,6 @@ export interface LineStats {
   destFactor: number;
   revenue: number;
   upkeep: number;
+  /** part de l'entretien due aux frais de structure du réseau */
+  overhead: number;
 }

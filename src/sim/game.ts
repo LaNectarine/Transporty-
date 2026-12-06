@@ -46,7 +46,7 @@ export type GameEvent =
 
 export type ActionResult =
   | { ok: true; lineId?: number }
-  | { ok: false; reason: 'funds' | 'locked' | 'invalid' | 'no-route'; lineId?: undefined };
+  | { ok: false; reason: 'funds' | 'locked' | 'invalid' | 'no-route' | 'full'; lineId?: undefined };
 
 /** Distance minimale entre deux arrêts consécutifs, en mètres. */
 const MIN_STOP_GAP = 30;
@@ -419,6 +419,7 @@ export class Game {
     const price = BALANCE.modes[line.mode].costVehicle;
     const diff = n - line.vehicles;
     if (diff > 0) {
+      if (n > BALANCE.modes[line.mode].maxVehicles) return { ok: false, reason: 'full' };
       if (!this.canPay(diff * price)) return { ok: false, reason: 'funds' };
       this.state.money -= diff * price;
     } else {

@@ -88,7 +88,7 @@ describe('fréquentation', () => {
     const stops = [{ x: 125, y: 125 }, { x: 2800, y: 125 }];
     const rer = line('rer', stops);
     const bus = line('bus', stops);
-    expect(computeStats(city, [rer]).perLine.get(rer.id)!.popCaptured).toBe(41_000);
+    expect(computeStats(city, [rer]).perLine.get(rer.id)!.popCaptured).toBe(1000 + 40_000 * BALANCE.offMapPopShare);
     expect(computeStats(city, [bus]).perLine.get(bus.id)!.popCaptured).toBe(1000);
   });
 

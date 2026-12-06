@@ -4,7 +4,7 @@ import { buildCost, extendCost, monthlyBalance, refund } from '../../src/sim/eco
 import type { Line, LineStats } from '../../src/sim/types';
 
 const stats = (over: Partial<LineStats>): LineStats => ({
-  demand: 0, capacity: 0, riders: 0, saturated: false, popCaptured: 0, popAround: 0, destFactor: 1, revenue: 0, upkeep: 0, ...over,
+  demand: 0, capacity: 0, riders: 0, saturated: false, popCaptured: 0, popAround: 0, destFactor: 1, revenue: 0, upkeep: 0, overhead: 0, ...over,
 });
 
 describe('argent', () => {

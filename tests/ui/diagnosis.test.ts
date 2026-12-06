@@ -26,7 +26,8 @@ describe('diagnostic d’une ligne', () => {
     const st = game.stats.perLine.get(id)!;
     const d = diagnose(game.state.lines[0], st, false);
     expect(d.revenue).toBe(st.revenue);
-    expect(d.upkeepVehicles + d.upkeepTrack).toBeCloseTo(st.upkeep, 6);
+    expect(d.upkeepVehicles + d.upkeepTrack + d.overhead).toBeCloseTo(st.upkeep, 6);
+    expect(d.overhead).toBe(BALANCE.overheadPerLine);
     expect(d.net).toBeCloseTo(st.revenue - st.upkeep, 6);
     expect(d.perRider).toBe(BALANCE.fare);
   });
@@ -36,7 +37,16 @@ describe('diagnostic d’une ligne', () => {
     const id = game.createLine('bus', [stop(0), stop(4)]).lineId!;
     expect(titles(game, id)).toContain('Ligne saturée');
     game.state.money = 1e8;
+    // au maximum de véhicules, le conseil change : il faut un mode plus lourd
+    game.setVehicles(id, BALANCE.modes.bus.maxVehicles);
+    const maxed = diagnose(game.state.lines[0], game.stats.perLine.get(id)!, false);
+    const sat = maxed.issues.find((i) => i.title === 'Ligne saturée');
+    if (sat) expect(sat.text).toMatch(/maximum.*tram/);
+    expect(game.setVehicles(id, BALANCE.modes.bus.maxVehicles + 1)).toEqual({ ok: false, reason: 'full' });
+    const cap = BALANCE.modes.bus.maxVehicles;
+    BALANCE.modes.bus.maxVehicles = 40;
     game.setVehicles(id, 40);
+    BALANCE.modes.bus.maxVehicles = cap;
     expect(titles(game, id)[0]).toBe('Trop de véhicules');
     expect(titles(game, id)).not.toContain('Ligne saturée');
     const d = diagnose(game.state.lines[0], game.stats.perLine.get(id)!, false);
