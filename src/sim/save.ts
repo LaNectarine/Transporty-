@@ -1,0 +1,78 @@
+import type { GameState } from './game';
+import { MODES } from './types';
+
+export const SAVE_VERSION = 1;
+
+export interface Storage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
+const key = (cityId: string) => `transporty.save.${cityId}`;
+
+export function saveGame(storage: Storage, state: GameState): void {
+  try {
+    storage.setItem(key(state.cityId), JSON.stringify({ version: SAVE_VERSION, state }));
+  } catch {
+    // stockage plein ou indisponible : la partie continue, simplement sans sauvegarde
+  }
+}
+
+function isState(s: unknown): s is GameState {
+  const st = s as GameState;
+  return (
+    !!st &&
+    typeof st === 'object' &&
+    typeof st.cityId === 'string' &&
+    Number.isFinite(st.money) &&
+    Number.isInteger(st.month) &&
+    Number.isFinite(st.monthProgress) &&
+    [0, 1, 3].includes(st.speed) &&
+    Number.isInteger(st.nextLineId) &&
+    !!st.lineCounts &&
+    MODES.every((m) => Number.isInteger(st.lineCounts[m])) &&
+    Array.isArray(st.unlocked) &&
+    st.unlocked.every((m) => MODES.includes(m)) &&
+    Array.isArray(st.milestonesReached) &&
+    Array.isArray(st.lines) &&
+    st.lines.every(
+      (l) =>
+        !!l &&
+        Number.isInteger(l.id) &&
+        typeof l.name === 'string' &&
+        typeof l.color === 'string' &&
+        MODES.includes(l.mode) &&
+        Number.isInteger(l.vehicles) &&
+        l.vehicles >= 1 &&
+        Number.isFinite(l.lengthM) &&
+        Array.isArray(l.stops) &&
+        l.stops.length >= 2 &&
+        l.stops.every((p) => !!p && Number.isFinite(p.x) && Number.isFinite(p.y)) &&
+        Array.isArray(l.path) &&
+        l.path.length >= 2 &&
+        l.path.every((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])),
+    )
+  );
+}
+
+/** Partie sauvegardée, ou null si elle est absente, illisible ou d'une autre version. */
+export function loadGame(storage: Storage, cityId: string): GameState | null {
+  try {
+    const raw = storage.getItem(key(cityId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { version?: number; state?: unknown };
+    if (parsed.version !== SAVE_VERSION || !isState(parsed.state)) return null;
+    return parsed.state.cityId === cityId ? parsed.state : null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearGame(storage: Storage, cityId: string): void {
+  try {
+    storage.removeItem(key(cityId));
+  } catch {
+    // rien à faire
+  }
+}
