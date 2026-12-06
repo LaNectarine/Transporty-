@@ -1,0 +1,256 @@
+import type { CityData } from '../city/types';
+import { BALANCE } from './balance';
+import { buildCost, extendCost, monthlyBalance, refund } from './economy';
+import { computeStats, type NetworkStats } from './ridership';
+import { createRouter, pathLength, type Router } from './routing';
+import { MODES, type Line, type Mode, type Stop } from './types';
+
+export type Speed = 0 | 1 | 3;
+
+export interface GameState {
+  cityId: string;
+  money: number;
+  /** mois écoulés depuis le début ; 0 = janvier de l'an 1 */
+  month: number;
+  /** avancement dans le mois en cours, 0–1 */
+  monthProgress: number;
+  speed: Speed;
+  lines: Line[];
+  nextLineId: number;
+  /** nombre de lignes déjà créées par mode, pour les nommer */
+  lineCounts: Record<Mode, number>;
+  unlocked: Mode[];
+  milestonesReached: number[];
+}
+
+export type GameEvent =
+  | { type: 'month'; net: number }
+  | { type: 'unlock'; mode: Mode }
+  | { type: 'milestone'; share: number }
+  | { type: 'advice'; lineId: number }
+  | { type: 'changed' };
+
+export type ActionResult =
+  | { ok: true; lineId?: number }
+  | { ok: false; reason: 'funds' | 'locked' | 'invalid' | 'no-route' };
+
+/** Distance minimale entre deux arrêts consécutifs, en mètres. */
+const MIN_STOP_GAP = 30;
+
+const LINE_COLORS = [
+  '#e8927c', '#6fb5c9', '#9bc27a', '#c59ad6', '#f0b85a',
+  '#7d9be0', '#e58fb0', '#5fbfa3', '#d98a54', '#9a8fd9',
+];
+
+const MONTHS = [
+  'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
+  'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre',
+];
+
+export function dateLabel(month: number): string {
+  return `${MONTHS[month % 12]}, an ${Math.floor(month / 12) + 1}`;
+}
+
+export function newGameState(cityId: string): GameState {
+  return {
+    cityId,
+    money: BALANCE.startMoney,
+    month: 0,
+    monthProgress: 0,
+    speed: 1,
+    lines: [],
+    nextLineId: 1,
+    lineCounts: { bus: 0, tram: 0, metro: 0, rer: 0 },
+    unlocked: ['bus'],
+    milestonesReached: [],
+  };
+}
+
+function lineName(mode: Mode, n: number): string {
+  if (mode === 'bus') return `Ligne ${n}`;
+  if (mode === 'tram') return `Tram ${n <= 26 ? String.fromCharCode(64 + n) : n}`;
+  return mode === 'metro' ? `Métro M${n}` : `RER R${n}`;
+}
+
+function validStops(stops: Stop[]): boolean {
+  if (stops.length < 2) return false;
+  for (let i = 1; i < stops.length; i++) {
+    if (Math.hypot(stops[i].x - stops[i - 1].x, stops[i].y - stops[i - 1].y) < MIN_STOP_GAP) return false;
+  }
+  return true;
+}
+
+export class Game {
+  readonly state: GameState;
+  readonly router: Router;
+  stats: NetworkStats;
+  private listeners = new Set<(e: GameEvent) => void>();
+
+  constructor(readonly city: CityData, state?: GameState) {
+    this.state = state ?? newGameState(city.id);
+    this.router = createRouter(city);
+    this.stats = computeStats(city, this.state.lines);
+  }
+
+  on(cb: (e: GameEvent) => void): () => void {
+    this.listeners.add(cb);
+    return () => this.listeners.delete(cb);
+  }
+
+  private emit(e: GameEvent): void {
+    for (const cb of this.listeners) cb(e);
+  }
+
+  private networkChanged(): void {
+    this.stats = computeStats(this.city, this.state.lines);
+    this.emit({ type: 'changed' });
+  }
+
+  private line(id: number): Line | undefined {
+    return this.state.lines.find((l) => l.id === id);
+  }
+
+  canBuild(): boolean {
+    return this.state.money >= 0;
+  }
+
+  private canPay(cost: number): boolean {
+    return this.canBuild() && cost <= this.state.money;
+  }
+
+  setSpeed(s: Speed): void {
+    this.state.speed = s;
+    this.emit({ type: 'changed' });
+  }
+
+  update(dtSeconds: number): void {
+    const dt = Math.min(Math.max(0, dtSeconds), BALANCE.maxFrameDt);
+    this.state.monthProgress += (dt * this.state.speed) / BALANCE.monthSeconds;
+    while (this.state.monthProgress >= 1) {
+      this.state.monthProgress -= 1;
+      this.endMonth();
+    }
+  }
+
+  private endMonth(): void {
+    const s = this.state;
+    s.month += 1;
+    const balance = monthlyBalance(this.stats);
+    s.money += balance.net;
+    this.emit({ type: 'month', net: balance.net });
+
+    for (const mode of MODES) {
+      if (!s.unlocked.includes(mode) && this.stats.totalRiders >= BALANCE.modes[mode].unlockRiders) {
+        s.unlocked.push(mode);
+        this.emit({ type: 'unlock', mode });
+      }
+    }
+    for (const share of BALANCE.milestones) {
+      if (!s.milestonesReached.includes(share) && this.stats.servedShare >= share) {
+        s.milestonesReached.push(share);
+        this.emit({ type: 'milestone', share });
+      }
+    }
+    if (s.money < 0) {
+      let worst: { id: number; net: number } | null = null;
+      for (const [id, st] of this.stats.perLine) {
+        const net = st.revenue - st.upkeep;
+        if (net < 0 && (!worst || net < worst.net)) worst = { id, net };
+      }
+      if (worst) this.emit({ type: 'advice', lineId: worst.id });
+    }
+  }
+
+  /** Coût et population qu'aurait une nouvelle ligne, sans rien construire. */
+  preview(mode: Mode, stops: Stop[]): { cost: number; popCaptured: number; lengthM: number } | null {
+    if (stops.length < 2) return null;
+    const route = this.router.route(mode, stops);
+    if (!route) return null;
+    const draft: Line = { id: -1, name: '', mode, color: '', stops, path: route.path, lengthM: route.lengthM, vehicles: 1 };
+    const stats = computeStats(this.city, [...this.state.lines, draft]);
+    return {
+      cost: buildCost(mode, route.lengthM, stops.length, 1),
+      popCaptured: Math.round(stats.perLine.get(-1)!.popCaptured),
+      lengthM: route.lengthM,
+    };
+  }
+
+  createLine(mode: Mode, stops: Stop[]): ActionResult {
+    const s = this.state;
+    if (!s.unlocked.includes(mode)) return { ok: false, reason: 'locked' };
+    if (!validStops(stops)) return { ok: false, reason: 'invalid' };
+    const route = this.router.route(mode, stops);
+    if (!route) return { ok: false, reason: 'no-route' };
+    const cost = buildCost(mode, route.lengthM, stops.length, 1);
+    if (!this.canPay(cost)) return { ok: false, reason: 'funds' };
+    s.money -= cost;
+    s.lineCounts[mode] += 1;
+    const id = s.nextLineId++;
+    s.lines.push({
+      id,
+      name: lineName(mode, s.lineCounts[mode]),
+      mode,
+      color: LINE_COLORS[(id - 1) % LINE_COLORS.length],
+      stops: stops.map((p) => ({ x: p.x, y: p.y })),
+      path: route.path,
+      lengthM: route.lengthM,
+      vehicles: 1,
+    });
+    this.networkChanged();
+    return { ok: true, lineId: id };
+  }
+
+  /** Coût d'un prolongement, ou null s'il est impossible. */
+  extendPreview(lineId: number, end: 'start' | 'end', stop: Stop): { cost: number; stops: Stop[] } | null {
+    const line = this.line(lineId);
+    if (!line) return null;
+    const stops = end === 'end' ? [...line.stops, stop] : [stop, ...line.stops];
+    if (!validStops(stops)) return null;
+    const anchor = end === 'end' ? line.stops[line.stops.length - 1] : line.stops[0];
+    const seg = this.router.segment(line.mode, anchor, stop);
+    if (!seg) return null;
+    return { cost: extendCost(line.mode, pathLength(seg), 1), stops };
+  }
+
+  extendLine(lineId: number, end: 'start' | 'end', stop: Stop): ActionResult {
+    const line = this.line(lineId);
+    if (!line) return { ok: false, reason: 'invalid' };
+    const stops = end === 'end' ? [...line.stops, stop] : [stop, ...line.stops];
+    if (!validStops(stops)) return { ok: false, reason: 'invalid' };
+    const preview = this.extendPreview(lineId, end, stop);
+    const route = preview && this.router.route(line.mode, stops);
+    if (!preview || !route) return { ok: false, reason: 'no-route' };
+    if (!this.canPay(preview.cost)) return { ok: false, reason: 'funds' };
+    this.state.money -= preview.cost;
+    line.stops = stops.map((p) => ({ x: p.x, y: p.y }));
+    line.path = route.path;
+    line.lengthM = route.lengthM;
+    this.networkChanged();
+    return { ok: true, lineId };
+  }
+
+  setVehicles(lineId: number, n: number): ActionResult {
+    const line = this.line(lineId);
+    if (!line || !Number.isInteger(n) || n < 1) return { ok: false, reason: 'invalid' };
+    const price = BALANCE.modes[line.mode].costVehicle;
+    const diff = n - line.vehicles;
+    if (diff > 0) {
+      if (!this.canPay(diff * price)) return { ok: false, reason: 'funds' };
+      this.state.money -= diff * price;
+    } else {
+      this.state.money += -diff * price * BALANCE.refundShare;
+    }
+    line.vehicles = n;
+    this.networkChanged();
+    return { ok: true, lineId };
+  }
+
+  deleteLine(lineId: number): ActionResult {
+    const line = this.line(lineId);
+    if (!line) return { ok: false, reason: 'invalid' };
+    this.state.money += refund(line);
+    this.state.lines.splice(this.state.lines.indexOf(line), 1);
+    this.networkChanged();
+    return { ok: true };
+  }
+}
