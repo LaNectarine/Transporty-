@@ -859,3 +859,106 @@ button.primary:hover:not(:disabled) {
 .line-panel {
   width: 290px;
 }
+
+/* ---------- duel avec le réseau réel ---------- */
+.hud .duel-button {
+  font-size: 13px;
+  padding: 8px 14px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.duel {
+  text-align: left;
+  display: grid;
+  gap: 12px;
+}
+
+.duel h2,
+.duel > p,
+.duel > .label {
+  text-align: center;
+  margin: 0;
+}
+
+.duel-row {
+  display: grid;
+  gap: 4px;
+}
+
+.duel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.duel-head .badge {
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.duel-row.earned .badge {
+  color: #b8791f;
+  font-weight: 700;
+}
+
+.duel-bar {
+  display: grid;
+  grid-template-columns: 44px 1fr 64px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.duel-bar small {
+  color: var(--ink-soft);
+}
+
+.duel-bar .track {
+  height: 8px;
+  border-radius: 4px;
+  background: rgba(120, 95, 80, 0.14);
+  overflow: hidden;
+}
+
+.duel-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: #b9aea6;
+  transition: width 0.4s ease;
+}
+
+.duel-bar.you i {
+  background: #e8927c;
+}
+
+.duel-bar.you.ahead i {
+  background: #7fb98a;
+}
+
+.duel-bar .value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.duel-note {
+  font-size: 11px;
+  color: var(--ink-soft);
+  line-height: 1.4;
+}
+
+.duel .primary {
+  justify-self: center;
+}
+
+.duel {
+  align-items: stretch;
+  justify-items: stretch;
+}
+
+.duel-row {
+  width: 100%;
+}

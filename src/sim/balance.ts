@@ -40,6 +40,8 @@ export interface Balance {
   offMapLinkDistM: number;
   modes: Record<Mode, ModeBalance>;
   milestones: number[];
+  /** Duel avec le réseau réel : arrêts supposés tous les N mètres, quartier relié si un arrêt est à moins de R mètres, prime par manche gagnée. */
+  duel: { stopGapM: Record<Mode, number>; districtRadiusM: number; bonus: number };
   /** Demandes des habitants. */
   requests: {
     maxActive: number;
@@ -99,6 +101,7 @@ export const BALANCE: Balance = {
     rer: { radius: 1000, capacity: 900, speedKmh: 60, speedFactor: 2.0, costKm: 120_000, costStop: 30_000, costVehicle: 500_000, upkeepVehicle: 18_000, upkeepKm: 1_000, unlockRiders: 600_000 },
   },
   milestones: [0.25, 0.5, 0.75],
+  duel: { stopGapM: { bus: 350, tram: 500, metro: 800, rer: 2000 }, districtRadiusM: 400, bonus: 50000 },
   requests: {
     maxActive: 3,
     firstMonth: 2,

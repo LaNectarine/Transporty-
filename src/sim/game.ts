@@ -1,6 +1,7 @@
 import type { CityData, Pt } from '../city/types';
 import { BALANCE } from './balance';
 import { buildCost, extendCost, monthlyBalance, refund } from './economy';
+import { duel, type Round, type RoundId } from './duel';
 import { generateRequest, isSatisfied, newRequestsState, type Request, type RequestsState } from './requests';
 import { computeStats, type NetworkStats } from './ridership';
 import { createRouter, pathLength, type Router } from './routing';
@@ -27,6 +28,8 @@ export interface GameState {
   /** Gratuité : proposée, en cours, mois consécutifs sans déficit, objectif atteint. */
   free: { offered: boolean; on: boolean; months: number; done: boolean };
   requests: RequestsState;
+  /** manches du duel avec le réseau réel déjà remportées (le badge reste acquis) */
+  duel: RoundId[];
 }
 
 export type GameEvent =
@@ -37,6 +40,7 @@ export type GameEvent =
   | { type: 'free-offered' }
   | { type: 'request-new'; request: Request }
   | { type: 'request-done'; request: Request }
+  | { type: 'duel-won'; round: Round; all: boolean }
   | { type: 'completed' }
   | { type: 'changed' };
 
@@ -76,6 +80,7 @@ export function newGameState(cityId: string, cityVersion = ''): GameState {
     milestonesReached: [],
     free: { offered: false, on: false, months: 0, done: false },
     requests: newRequestsState(),
+    duel: [],
   };
 }
 
@@ -104,6 +109,7 @@ export class Game {
     // les parties d'avant la gratuité n'ont pas ce champ
     this.state.free ??= { offered: false, on: false, months: 0, done: false };
     this.state.requests ??= newRequestsState();
+    this.state.duel ??= [];
     this.router = createRouter(city);
     this.stats = computeStats(city, this.state.lines, this.state.free.on);
   }
@@ -127,6 +133,12 @@ export class Game {
       r.done += 1;
       this.state.money += request.reward;
       this.emit({ type: 'request-done', request });
+    }
+    for (const round of duel(this.city, this.state.lines)) {
+      if (!round.won || this.state.duel.includes(round.id)) continue;
+      this.state.duel.push(round.id);
+      this.state.money += BALANCE.duel.bonus;
+      this.emit({ type: 'duel-won', round, all: this.state.duel.length === 4 });
     }
     this.emit({ type: 'changed' });
   }

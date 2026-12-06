@@ -3,6 +3,7 @@ import { loadCity } from './city/load';
 import type { CityData } from './city/types';
 import { createLinesView } from './render/linesView';
 import { confetti } from './ui/confetti';
+import { createDuelPanel, roundValue } from './ui/duelPanel';
 import { showEnding } from './ui/ending';
 import { loadPrefs, savePrefs } from './ui/prefs';
 import { createSound } from './ui/sound';
@@ -51,6 +52,7 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
   const overlays = createOverlays(view, city, game);
   const transit = city.transit?.length ? createTransitView(view, city) : null;
   const hud = createHud(ui, game);
+  if (city.transit?.length) createDuelPanel(ui, ui.querySelector<HTMLElement>('.hud')!, game, city.transitName ?? 'vraie ville');
 
   const tool = createBuildTool(view, game, lines, {
     hint(message, warn = false) {
@@ -144,6 +146,14 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
     } else if (e.type === 'request-done') {
       sound.play('reward');
       confetti(ui, 24);
+    } else if (e.type === 'duel-won') {
+      sound.play(e.all ? 'finale' : 'unlock');
+      confetti(ui, e.all ? 110 : 50);
+      toasts.show(
+        e.all ? `Vous avez battu la ${city.transitName} !` : `Badge « ${e.round.badge} »`,
+        `${e.round.label} : ${roundValue(e.round, e.round.you)} contre ${roundValue(e.round, e.round.rival)} pour la ${city.transitName}. Prime de ${euros(BALANCE.duel.bonus)}.`,
+        10,
+      );
     } else if (e.type === 'completed') {
       sound.play('finale');
       confetti(ui, 110);
