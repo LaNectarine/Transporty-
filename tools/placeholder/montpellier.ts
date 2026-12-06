@@ -22,7 +22,7 @@ export interface Quartier {
 const q = (
   name: string, x: number, y: number, pop: number, dest: number,
   r: number, spacing: number, hMin: number, hMax: number, fill: number,
-): Quartier => ({ name, x, y, pop, dest, r, spacing, hMin, hMax, fill });
+): Quartier => ({ name, x, y, pop, dest, r: r * 1.35, spacing: spacing * 0.9, hMin, hMax, fill: Math.min(0.95, fill + 0.15) });
 
 export const QUARTIERS: Quartier[] = [
   q('Écusson', 0, 0, 18_000, 14, 520, 70, 9, 18, 0.85),

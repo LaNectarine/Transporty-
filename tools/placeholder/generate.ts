@@ -323,14 +323,14 @@ export function generateMontpellier(seed = 34): CityData {
       const ny = ux * side;
       let t = 13;
       while (t < len - 13) {
-        const w = Math.min(10 + rand() * 14, len - 13 - t);
-        const depth = 9 + rand() * 8;
-        const gap = (1 - k.fill) * (4 + rand() * 14);
+        const w = Math.min(13 + rand() * 18, len - 13 - t);
+        const depth = 11 + rand() * 11;
+        const gap = (1 - k.fill) * (3 + rand() * 12);
         if (w < 7) break;
         const cx = A[0] + ux * (t + w / 2) + nx * (7 + depth / 2);
         const cy = A[1] + uy * (t + w / 2) + ny * (7 + depth / 2);
         const dq = Math.hypot(cx - k.x, cy - k.y) / k.r;
-        const keep = rand() < k.fill * (1 - 0.45 * dq * dq);
+        const keep = rand() < k.fill * (1 - 0.3 * dq * dq);
         // on teste le centre et les quatre coins contre le masque
         const corners: Pt[] = [
           [t, 7], [t + w, 7], [t + w, 7 + depth], [t, 7 + depth],
