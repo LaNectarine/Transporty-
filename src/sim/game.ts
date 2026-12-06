@@ -1,4 +1,4 @@
-import type { CityData } from '../city/types';
+import type { CityData, Pt } from '../city/types';
 import { BALANCE } from './balance';
 import { buildCost, extendCost, monthlyBalance, refund } from './economy';
 import { computeStats, type NetworkStats } from './ridership';
@@ -9,6 +9,8 @@ export type Speed = 0 | 1 | 3;
 
 export interface GameState {
   cityId: string;
+  /** version des données de la ville sur laquelle la partie est jouée */
+  cityVersion: string;
   money: number;
   /** mois écoulés depuis le début ; 0 = janvier de l'an 1 */
   month: number;
@@ -51,9 +53,10 @@ export function dateLabel(month: number): string {
   return `${MONTHS[month % 12]}, an ${Math.floor(month / 12) + 1}`;
 }
 
-export function newGameState(cityId: string): GameState {
+export function newGameState(cityId: string, cityVersion = ''): GameState {
   return {
     cityId,
+    cityVersion,
     money: BALANCE.startMoney,
     month: 0,
     monthProgress: 0,
@@ -87,7 +90,7 @@ export class Game {
   private listeners = new Set<(e: GameEvent) => void>();
 
   constructor(readonly city: CityData, state?: GameState) {
-    this.state = state ?? newGameState(city.id);
+    this.state = state ?? newGameState(city.id, city.version);
     this.router = createRouter(city);
     this.stats = computeStats(city, this.state.lines);
   }
@@ -200,16 +203,26 @@ export class Game {
     return { ok: true, lineId: id };
   }
 
-  /** Coût d'un prolongement, ou null s'il est impossible. */
-  extendPreview(lineId: number, end: 'start' | 'end', stop: Stop): { cost: number; stops: Stop[] } | null {
+  /**
+   * Ce que coûterait le prolongement de la ligne jusqu'à `stop`, sans rien construire.
+   * La ligne est prolongée depuis son extrémité la plus proche, sauf si `end` est imposé.
+   */
+  extendPreview(
+    lineId: number,
+    stop: Stop,
+    end?: 'start' | 'end',
+  ): { end: 'start' | 'end'; cost: number; path: Pt[]; stops: Stop[] } | null {
     const line = this.line(lineId);
     if (!line) return null;
-    const stops = end === 'end' ? [...line.stops, stop] : [stop, ...line.stops];
+    const first = line.stops[0];
+    const last = line.stops[line.stops.length - 1];
+    const side =
+      end ?? (Math.hypot(stop.x - first.x, stop.y - first.y) < Math.hypot(stop.x - last.x, stop.y - last.y) ? 'start' : 'end');
+    const stops = side === 'end' ? [...line.stops, stop] : [stop, ...line.stops];
     if (!validStops(stops)) return null;
-    const anchor = end === 'end' ? line.stops[line.stops.length - 1] : line.stops[0];
-    const seg = this.router.segment(line.mode, anchor, stop);
-    if (!seg) return null;
-    return { cost: extendCost(line.mode, pathLength(seg), 1), stops };
+    const path = this.router.segment(line.mode, side === 'end' ? last : first, stop);
+    if (!path) return null;
+    return { end: side, cost: extendCost(line.mode, pathLength(path), 1), path, stops };
   }
 
   extendLine(lineId: number, end: 'start' | 'end', stop: Stop): ActionResult {
@@ -217,7 +230,7 @@ export class Game {
     if (!line) return { ok: false, reason: 'invalid' };
     const stops = end === 'end' ? [...line.stops, stop] : [stop, ...line.stops];
     if (!validStops(stops)) return { ok: false, reason: 'invalid' };
-    const preview = this.extendPreview(lineId, end, stop);
+    const preview = this.extendPreview(lineId, stop, end);
     const route = preview && this.router.route(line.mode, stops);
     if (!preview || !route) return { ok: false, reason: 'no-route' };
     if (!this.canPay(preview.cost)) return { ok: false, reason: 'funds' };

@@ -384,6 +384,7 @@ export function generateMontpellier(seed = 34): CityData {
     id: 'montpellier',
     name: 'Montpellier',
     provisional: true,
+    version: 'provisoire-1',
     bounds: { ...BOUNDS },
     buildings,
     roads,

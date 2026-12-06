@@ -17,6 +17,7 @@ export function validateCity(data: unknown): CityData {
   const c = data as CityData;
   if (!c || typeof c !== 'object') fail('objet attendu');
   if (typeof c.id !== 'string' || typeof c.name !== 'string') fail('id ou nom absent');
+  if (typeof c.version !== 'string') fail('version absente');
   const b = c.bounds;
   if (!b || ![b.minX, b.minY, b.maxX, b.maxY].every(Number.isFinite)) fail('bornes absentes');
   if (!Array.isArray(c.buildings)) fail('bâtiments absents');

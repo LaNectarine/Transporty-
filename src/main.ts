@@ -111,7 +111,7 @@ async function start(): Promise<void> {
   const city = await loadCity('montpellier');
   const view = createView(app, city);
   view.rig.setIdle(true);
-  const saved = loadGame(localStorage, city.id);
+  const saved = loadGame(localStorage, city.id, city.version);
   showHome(app, {
     hasSave: !!saved,
     onContinue: () => startGame(app, view, city, saved),

@@ -54,6 +54,7 @@ describe('ville provisoire de Montpellier', () => {
 
   it('est marquée provisoire et passe la validation', () => {
     expect(city.provisional).toBe(true);
+    expect(city.version).toBe('provisoire-1');
     expect(() => validateCity(city)).not.toThrow();
     expect(() => validateCity({})).toThrow();
   });

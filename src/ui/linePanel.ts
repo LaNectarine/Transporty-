@@ -1,6 +1,7 @@
 import { BALANCE } from '../sim/balance';
 import { refund } from '../sim/economy';
 import type { Game } from '../sim/game';
+import { createConfirm } from './confirm';
 import { el, euros, int, signedEuros } from './dom';
 
 export interface LinePanel {
@@ -17,11 +18,11 @@ export function createLinePanel(
   const panel = el('div', 'line-panel panel hidden');
   parent.append(list, panel);
   let current: number | null = null;
-  let confirmDelete = false;
+  const confirmDelete = createConfirm();
 
   const select = (id: number | null) => {
     current = id;
-    confirmDelete = false;
+    confirmDelete.reset();
     opts.onSelect(id);
     render();
   };
@@ -85,13 +86,11 @@ export function createLinePanel(
     const actions = el('div', 'actions');
     const extend = el('button', '', 'Prolonger');
     extend.addEventListener('click', () => opts.onExtend(line.id));
-    const del = el('button', 'soft-danger', confirmDelete ? `Confirmer (+${euros(refund(line))})` : 'Supprimer');
+    const del = el('button', 'soft-danger', confirmDelete.armed() ? `Confirmer (+${euros(refund(line))})` : 'Supprimer');
     del.addEventListener('click', () => {
-      if (!confirmDelete) {
-        confirmDelete = true;
-        return render();
-      }
-      game.deleteLine(line.id);
+      const step = confirmDelete.press();
+      if (step === 'armed') render();
+      else if (step === 'confirmed') game.deleteLine(line.id);
     });
     actions.append(extend, del);
     panel.appendChild(actions);

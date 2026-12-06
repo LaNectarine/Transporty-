@@ -1,3 +1,4 @@
+import { createConfirm } from './confirm';
 import { el } from './dom';
 
 const SOON = ['Lyon', 'Toulouse', 'Nantes', 'Bordeaux'];
@@ -32,14 +33,12 @@ export function showHome(
     actions.appendChild(cont);
   }
   const fresh = el('button', opts.hasSave ? '' : 'primary', 'Nouvelle partie', { 'data-action': 'new' });
-  let armed = false;
+  const confirm = createConfirm();
   fresh.addEventListener('click', () => {
-    if (opts.hasSave && !armed) {
-      armed = true;
-      fresh.textContent = 'Effacer la partie en cours ?';
-      return;
-    }
-    leave(opts.onNew);
+    if (!opts.hasSave) return leave(opts.onNew);
+    const step = confirm.press();
+    if (step === 'armed') fresh.textContent = 'Effacer la partie en cours ?';
+    else if (step === 'confirmed') leave(opts.onNew);
   });
   actions.appendChild(fresh);
   card.appendChild(actions);

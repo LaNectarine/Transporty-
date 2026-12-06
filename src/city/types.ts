@@ -30,6 +30,8 @@ export interface CityData {
   id: string;
   name: string;
   provisional: boolean;
+  /** Change quand les données de la ville changent : les parties d'une autre version ne sont pas reprises. */
+  version: string;
   bounds: { minX: number; minY: number; maxX: number; maxY: number };
   buildings: { poly: Pt[]; h: number }[];
   roads: Graph;

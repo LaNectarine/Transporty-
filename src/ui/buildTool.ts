@@ -98,9 +98,17 @@ export function createBuildTool(view: View, game: Game, lines: LinesView, ui: Bu
     if (!mode || e.buttons !== 0) return;
     hover = snapAt(e);
     hoverPath = null;
-    if (hover && extending === null && stops.length) {
-      hoverPath = game.router.segment(mode, stops[stops.length - 1], hover);
+    if (extending !== null) {
+      // prolongement : on montre le tronçon et son prix avant tout clic
+      const preview = hover ? game.extendPreview(extending, hover) : null;
+      lines.setDraft(mode, [], preview?.path ?? null, hover);
+      if (preview) {
+        const tooDear = preview.cost > game.state.money;
+        ui.hint(`Prolonger jusqu'ici : ${euros(preview.cost)}${tooDear ? ' — budget insuffisant' : ' · cliquez pour construire'} · Échap pour terminer`, tooDear);
+      } else instructions();
+      return;
     }
+    if (hover && stops.length) hoverPath = game.router.segment(mode, stops[stops.length - 1], hover);
     redraw();
   });
 
@@ -110,12 +118,11 @@ export function createBuildTool(view: View, game: Game, lines: LinesView, ui: Bu
     if (!stop) return ui.hint(SNAP_HELP[mode], true);
 
     if (extending !== null) {
-      const line = game.state.lines.find((l) => l.id === extending);
-      if (!line) return reset();
-      const first = line.stops[0];
-      const last = line.stops[line.stops.length - 1];
-      const end = Math.hypot(stop.x - first.x, stop.y - first.y) < Math.hypot(stop.x - last.x, stop.y - last.y) ? 'start' : 'end';
-      const res = game.extendLine(extending, end, stop);
+      if (!game.state.lines.some((l) => l.id === extending)) return reset();
+      const preview = game.extendPreview(extending, stop);
+      if (!preview) return ui.hint(REASONS['no-route'], true);
+      const res = game.extendLine(extending, preview.end, stop);
+      lines.setDraft(mode, [], null, null);
       if (!res.ok) ui.hint(REASONS[res.reason], true);
       else instructions();
       return;

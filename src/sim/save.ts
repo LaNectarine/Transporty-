@@ -25,6 +25,7 @@ function isState(s: unknown): s is GameState {
     !!st &&
     typeof st === 'object' &&
     typeof st.cityId === 'string' &&
+    typeof st.cityVersion === 'string' &&
     Number.isFinite(st.money) &&
     Number.isInteger(st.month) &&
     Number.isFinite(st.monthProgress) &&
@@ -56,14 +57,15 @@ function isState(s: unknown): s is GameState {
   );
 }
 
-/** Partie sauvegardée, ou null si elle est absente, illisible ou d'une autre version. */
-export function loadGame(storage: Storage, cityId: string): GameState | null {
+/** Partie sauvegardée, ou null si elle est absente, illisible, d'une autre version du jeu ou d'une autre version de la carte. */
+export function loadGame(storage: Storage, cityId: string, cityVersion = ''): GameState | null {
   try {
     const raw = storage.getItem(key(cityId));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as { version?: number; state?: unknown };
     if (parsed.version !== SAVE_VERSION || !isState(parsed.state)) return null;
-    return parsed.state.cityId === cityId ? parsed.state : null;
+    const state = parsed.state;
+    return state.cityId === cityId && state.cityVersion === cityVersion ? state : null;
   } catch {
     return null;
   }

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CityData, Pt } from '../../src/city/types';
 import { BALANCE } from '../../src/sim/balance';
-import { buildCost, refund } from '../../src/sim/economy';
+import { buildCost, extendCost, refund } from '../../src/sim/economy';
 import { dateLabel, Game, newGameState, type GameEvent } from '../../src/sim/game';
 import { toyCity } from './helpers';
 
@@ -113,6 +113,22 @@ describe('partie', () => {
     expect(line.stops).toEqual([stop(0), stop(2), stop(4), stop(6)]);
     expect(line.lengthM).toBeCloseTo(1500, 5);
     expect(game.extendLine(id, 'end', stop(6))).toEqual({ ok: false, reason: 'invalid' });
+  });
+
+  it("annonce le prix d'un prolongement, depuis l'extrémité la plus proche, sans rien dépenser", () => {
+    const game = new Game(avenue());
+    game.createLine('bus', [stop(2), stop(4)]);
+    const id = game.state.lines[0].id;
+    const before = game.state.money;
+    const east = game.extendPreview(id, stop(7))!;
+    expect(east.end).toBe('end');
+    expect(east.cost).toBe(extendCost('bus', 750, 1));
+    expect(east.path).toEqual([[1125, 125], [1375, 125], [1625, 125], [1875, 125]]);
+    expect(game.extendPreview(id, stop(0))!.end).toBe('start');
+    expect(game.extendPreview(id, stop(4))).toBeNull();
+    expect(game.extendPreview(id, { x: 9000, y: 9000 })).toBeNull();
+    expect(game.state.money).toBe(before);
+    expect(game.state.lines[0].stops.length).toBe(2);
   });
 
   it("donne un aperçu du coût et de la population avant de construire", () => {

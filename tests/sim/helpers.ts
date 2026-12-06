@@ -9,6 +9,7 @@ export function toyCity(over: Partial<CityData> & { cols?: number; rows?: number
     id: 'jouet',
     name: 'Jouet',
     provisional: true,
+    version: '',
     bounds: { minX: 0, minY: 0, maxX: cols * 250, maxY: rows * 250 },
     buildings: [],
     roads: empty,

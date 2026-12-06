@@ -24,7 +24,7 @@ describe('sauvegarde', () => {
       stops: [{ x: 0, y: 0 }, { x: 10, y: 0 }], path: [[0, 0], [10, 0]],
     });
     saveGame(storage, state);
-    expect(loadGame(storage, 'jouet')).toEqual(state);
+    expect(loadGame(storage, 'jouet', '')).toEqual(state);
   });
 
   it('renvoie null sans sauvegarde, et après effacement', () => {
@@ -54,6 +54,13 @@ describe('sauvegarde', () => {
     expect(loadGame(storage, 'jouet')).toBeNull();
     storage.data.set(KEY, JSON.stringify({ version: SAVE_VERSION, state: { ...newGameState('jouet'), money: 'beaucoup' } }));
     expect(loadGame(storage, 'jouet')).toBeNull();
+  });
+
+  it("ignore une partie jouée sur une autre version de la carte", () => {
+    const storage = memory();
+    saveGame(storage, newGameState('jouet', 'carte-1'));
+    expect(loadGame(storage, 'jouet', 'carte-1')).not.toBeNull();
+    expect(loadGame(storage, 'jouet', 'carte-2')).toBeNull();
   });
 
   it('ne plante pas quand le stockage est plein', () => {
