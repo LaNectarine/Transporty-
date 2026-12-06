@@ -10,6 +10,7 @@ import { startStory, storyOf, storyRequest, type Story } from './stories';
 import { computeStats, type NetworkStats } from './ridership';
 import { createRouter, pathLength, type Router } from './routing';
 import { cityModes, type Line, type Mode, type Stop } from './types';
+import { lineTraits, upgradeCost, type UpgradeId } from './upgrades';
 
 export type Speed = 0 | 1 | 3;
 
@@ -589,7 +590,7 @@ export class Game {
   setVehicles(lineId: number, n: number): ActionResult {
     const line = this.line(lineId);
     if (!line || !Number.isInteger(n) || n < 1) return { ok: false, reason: 'invalid' };
-    const price = BALANCE.modes[line.mode].costVehicle;
+    const price = lineTraits(line).costVehicle;
     const diff = n - line.vehicles;
     if (diff > 0) {
       if (n > BALANCE.modes[line.mode].maxVehicles) return { ok: false, reason: 'full' };
@@ -599,6 +600,18 @@ export class Game {
       this.state.money += -diff * price * BALANCE.refundShare;
     }
     line.vehicles = n;
+    this.networkChanged();
+    return { ok: true, lineId };
+  }
+
+  /** Achète une amélioration pour une ligne : une fois, pour de bon. */
+  buyUpgrade(lineId: number, id: UpgradeId): ActionResult {
+    const line = this.line(lineId);
+    if (!line || line.upgrades?.includes(id)) return { ok: false, reason: 'invalid' };
+    const cost = upgradeCost(line, id);
+    if (!this.canPay(cost)) return { ok: false, reason: 'funds' };
+    this.state.money -= cost;
+    line.upgrades = [...(line.upgrades ?? []), id];
     this.networkChanged();
     return { ok: true, lineId };
   }

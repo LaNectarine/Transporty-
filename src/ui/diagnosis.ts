@@ -1,6 +1,7 @@
 import { BALANCE } from '../sim/balance';
 import type { Line, LineStats } from '../sim/types';
 import { euros, int, percent } from './dom';
+import { lineTraits, upgradeInfo } from '../sim/upgrades';
 
 export interface Diagnosis {
   /** d'où vient le solde */
@@ -23,7 +24,8 @@ export function diagnose(line: Line, st: LineStats, free: boolean): Diagnosis {
   const m = BALANCE.modes[line.mode];
   const perRider = free ? BALANCE.free.compensation : BALANCE.fare;
   const km = Math.max(0.1, line.lengthM / 1000);
-  const upkeepVehicles = line.vehicles * m.upkeepVehicle;
+  const traits = lineTraits(line);
+  const upkeepVehicles = line.vehicles * traits.upkeepVehicle;
   const upkeepTrack = km * m.upkeepKm;
   const net = st.revenue - st.upkeep;
   const perVehicle = st.capacity / line.vehicles;
@@ -34,7 +36,7 @@ export function diagnose(line: Line, st: LineStats, free: boolean): Diagnosis {
   const needed = Math.max(1, Math.ceil(st.demand / perVehicle));
   const fill = st.capacity > 0 ? st.riders / st.capacity : 0;
   if (needed < line.vehicles) {
-    const saved = (line.vehicles - needed) * m.upkeepVehicle;
+    const saved = (line.vehicles - needed) * traits.upkeepVehicle;
     issues.push({
       weight: saved,
       title: 'Trop de véhicules',
@@ -51,7 +53,7 @@ export function diagnose(line: Line, st: LineStats, free: boolean): Diagnosis {
   // voyageurs laissés à quai
   if (st.saturated) {
     const left = st.demand - st.capacity;
-    const gain = Math.min(left, perVehicle) * perRider - m.upkeepVehicle;
+    const gain = Math.min(left, perVehicle) * perRider - traits.upkeepVehicle;
     const full = line.vehicles >= m.maxVehicles;
     const heavier = line.mode === 'bus' ? 'un tram' : line.mode === 'tram' ? 'un métro' : 'une seconde ligne';
     issues.push({
@@ -60,7 +62,9 @@ export function diagnose(line: Line, st: LineStats, free: boolean): Diagnosis {
       text:
         `${int(left)} voyageurs par mois restent à quai. ` +
         (full
-          ? `La ligne a déjà ses ${m.maxVehicles} véhicules, le maximum : sur ce trajet, il faut ${heavier}.`
+          ? line.upgrades?.includes('long')
+            ? `La ligne a déjà ses ${m.maxVehicles} véhicules, le maximum : sur ce trajet, il faut ${heavier}.`
+            : `La ligne a déjà ses ${m.maxVehicles} véhicules, le maximum : passez aux ${upgradeInfo(line.mode, 'long').name.toLowerCase()} (Améliorations), ou prévoyez ${heavier}.`
           : gain > 0
           ? `Un véhicule de plus rapporterait environ ${euros(gain)} par mois.`
           : 'Mais un véhicule de plus coûterait plus qu’il ne rapporterait.'),

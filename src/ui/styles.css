@@ -1491,3 +1491,65 @@ button.city small {
   font-size: 18px;
   line-height: 1;
 }
+
+.upgrades-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  font-weight: 700;
+}
+
+.upgrades-head small {
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+
+.upgrades {
+  display: grid;
+  gap: 6px;
+}
+
+.upgrade {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  text-align: left;
+}
+
+.upgrade .icon {
+  font-size: 18px;
+}
+
+.upgrade .text {
+  display: grid;
+}
+
+.upgrade small {
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--ink-soft);
+}
+
+.upgrade .price {
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--coral, #d9785f);
+}
+
+.upgrade:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.upgrade.got {
+  opacity: 1;
+  background: rgba(190, 230, 210, 0.45);
+  box-shadow: inset 0 0 0 1.5px var(--mint);
+}
+
+.upgrade.got .price {
+  color: #3f9a77;
+}

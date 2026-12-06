@@ -6,6 +6,7 @@ import { createConfirm } from './confirm';
 import { diagnose } from './diagnosis';
 import { el, euros, int, signedEuros } from './dom';
 import { MODE_LABEL, groupLines, shortName } from './lineGroups';
+import { UPGRADE_IDS, lineTraits, upgradeCost, upgradeInfo } from '../sim/upgrades';
 
 /** Les couleurs du jeu, plus quelques teintes franches pour les lignes qu'on veut voir de loin. */
 const PALETTE = [...LINE_COLORS, '#d9534f', '#3f7fbf', '#3d9a6a', '#8a5fc2', '#e0a51b', '#5a6470'];
@@ -40,6 +41,7 @@ export function createLinePanel(
   const confirmDelete = createConfirm();
   /** le diagnostic reste ouvert d'une ligne à l'autre une fois demandé */
   let showWhy = false;
+  let showUpgrades = false;
   /** le bloc « nom et couleur » est ouvert */
   let editing = false;
 
@@ -194,10 +196,11 @@ export function createLinePanel(
     row('Longueur', `${(line.lengthM / 1000).toFixed(1).replace('.', ',')} km · ${line.stops.length} arrêts`);
     if (stats.saturated) {
       const maxed = line.vehicles >= BALANCE.modes[line.mode].maxVehicles;
-      panel.appendChild(el('p', 'note', maxed ? 'Ligne saturée, et au maximum de véhicules : un mode plus lourd soulagerait ce trajet.' : 'Ligne saturée — ajoutez des véhicules.'));
+      const longer = !line.upgrades?.includes('long');
+      panel.appendChild(el('p', 'note', maxed ? (longer ? `Ligne saturée, et au maximum de véhicules : passez aux ${upgradeInfo(line.mode, 'long').name.toLowerCase()}, ci-dessous.` : 'Ligne saturée, et au maximum de véhicules : un mode plus lourd soulagerait ce trajet.') : 'Ligne saturée — ajoutez des véhicules.'));
     }
 
-    const price = BALANCE.modes[line.mode].costVehicle;
+    const price = lineTraits(line).costVehicle;
     const vehicles = el('div', 'vehicles');
     const minus = el('button', '', '−', { title: `Retirer un véhicule (+${euros(price * BALANCE.refundShare)})` });
     const plus = el('button', '', '+', { title: `Ajouter un véhicule (${euros(price)})`, 'data-action': 'add-vehicle' });
@@ -216,6 +219,35 @@ export function createLinePanel(
     count.appendChild(el('small', '', `${euros(price)} l'unité`));
     vehicles.append(minus, count, plus);
     panel.appendChild(vehicles);
+
+    // améliorations : une fois chacune, pour de bon
+    const owned = line.upgrades ?? [];
+    const fold = el('button', `upgrades-head${showUpgrades ? ' on' : ''}`, '', { 'data-action': 'upgrades', 'aria-expanded': String(showUpgrades) });
+    fold.append(el('span', '', 'Améliorations'), el('small', '', `${owned.length}/${UPGRADE_IDS.length} ${showUpgrades ? '▾' : '▸'}`));
+    fold.addEventListener('click', () => {
+      showUpgrades = !showUpgrades;
+      render();
+    });
+    panel.appendChild(fold);
+    if (showUpgrades) {
+      const box = el('div', 'upgrades');
+      for (const id of UPGRADE_IDS) {
+        const info = upgradeInfo(line.mode, id);
+        const got = owned.includes(id);
+        const cost = upgradeCost(line, id);
+        const b = el('button', `upgrade${got ? ' got' : ''}`, '', { 'data-upgrade': id, title: info.text });
+        const text = el('span', 'text');
+        text.append(el('b', '', info.name), el('small', '', info.text));
+        b.append(el('span', 'icon', info.icon), text, el('span', 'price', got ? '✓' : euros(cost)));
+        b.disabled = got || cost > game.state.money;
+        b.addEventListener('click', () => {
+          const res = game.buyUpgrade(line.id, id);
+          if (!res.ok) opts.warn('Budget insuffisant pour cette amélioration.');
+        });
+        box.appendChild(b);
+      }
+      panel.appendChild(box);
+    }
 
     const actions = el('div', 'actions');
     const extend = el('button', '', 'Prolonger');

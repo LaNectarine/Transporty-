@@ -2,6 +2,7 @@ import type { CityData } from '../city/types';
 import { BALANCE } from './balance';
 import { lineCells } from './coverage';
 import type { Line, LineStats } from './types';
+import { lineTraits } from './upgrades';
 
 export interface NetworkStats {
   perLine: Map<number, LineStats>;
@@ -27,7 +28,8 @@ export function computeStats(
   const g = city.grid;
   const cells = lines.map((l) => lineCells(city, l));
   // là où plusieurs lignes passent, les habitants se répartissent selon l'attrait de chaque mode
-  const appeal = lines.map((l) => BALANCE.modes[l.mode].appeal);
+  const traits = lines.map(lineTraits);
+  const appeal = traits.map((t) => t.appeal);
   const sharers = new Map<number, number>();
   cells.forEach((set, i) => {
     for (const c of set) sharers.set(c, (sharers.get(c) ?? 0) + appeal[i]);
@@ -75,10 +77,11 @@ export function computeStats(
     const destFactor = Math.min(1, dest * BALANCE.destGain);
     const festive =
       !!event && l.stops.some((s) => Math.hypot(s.x - event.x, s.y - event.y) <= BALANCE.events.radiusM);
-    const demand = pop[i] * BALANCE.tripsPerResident * destFactor * m.speedFactor * boost * (festive ? BALANCE.events.boost : 1);
+    const t = traits[i];
+    const demand = pop[i] * BALANCE.tripsPerResident * destFactor * m.speedFactor * t.demand * boost * (festive ? BALANCE.events.boost : 1);
     const lengthKm = Math.max(0.1, l.lengthM / 1000);
     const capacity =
-      (l.vehicles * m.capacity * BALANCE.turnover * BALANCE.serviceHoursPerMonth * m.speedKmh) / (2 * lengthKm);
+      (l.vehicles * t.capacity * BALANCE.turnover * BALANCE.serviceHoursPerMonth * t.speedKmh) / (2 * lengthKm);
     const riders = Math.min(demand, capacity);
     totalRiders += riders;
     perLine.set(l.id, {
@@ -90,7 +93,7 @@ export function computeStats(
       popAround: around[i],
       destFactor,
       revenue: riders * perRider,
-      upkeep: l.vehicles * m.upkeepVehicle + lengthKm * m.upkeepKm + overhead,
+      upkeep: l.vehicles * t.upkeepVehicle + lengthKm * m.upkeepKm + overhead,
       overhead,
     });
   });

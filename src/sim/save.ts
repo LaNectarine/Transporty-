@@ -91,6 +91,7 @@ function isState(s: unknown): s is GameState {
         typeof l.color === 'string' &&
         MODES.includes(l.mode) &&
         Number.isInteger(l.vehicles) &&
+        (l.upgrades === undefined || (Array.isArray(l.upgrades) && l.upgrades.every((u) => ['lane', 'long', 'night', 'comfort'].includes(u)))) &&
         l.vehicles >= 1 &&
         Number.isFinite(l.lengthM) &&
         Array.isArray(l.stops) &&

@@ -173,7 +173,8 @@ export function createLinesView(view: View, game: Game): LinesView {
     const vehicles: THREE.Mesh[] = [];
     for (let i = 0; i < line.vehicles; i++) {
       const body = new THREE.Mesh(
-        new RoundedBoxGeometry(v.len, v.h, v.w, 3, 1.4),
+        // des véhicules longs se voient sur la carte
+        new RoundedBoxGeometry(v.len * (line.upgrades?.includes('long') ? 1.45 : 1), v.h, v.w, 3, 1.4),
         new THREE.MeshStandardMaterial({
           color: 0xfffdf8, emissive: line.color, emissiveIntensity: 0.55, roughness: 0.6, depthTest: false, transparent: true, opacity: alpha,
         }),
@@ -187,7 +188,7 @@ export function createLinesView(view: View, game: Game): LinesView {
   };
 
   const keyOf = (l: Line) =>
-    `${l.color}|${l.path.length}|${l.lengthM}|${l.vehicles}|${l.stops.length}|${selected === null ? '' : l.id === selected}|${scale}`;
+    `${l.color}|${l.path.length}|${l.lengthM}|${l.vehicles}|${l.upgrades?.includes('long') ? 'L' : ''}|${l.stops.length}|${selected === null ? '' : l.id === selected}|${scale}`;
 
   const sync = () => {
     const alive = new Set<number>();

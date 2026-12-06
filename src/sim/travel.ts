@@ -1,5 +1,6 @@
 import { BALANCE } from './balance';
 import type { Line } from './types';
+import { lineTraits } from './upgrades';
 
 /** Minutes d'attente à chaque montée, et minutes de marche pour une correspondance. */
 const WAIT = 3;
@@ -18,6 +19,7 @@ export function travelMinutes(lines: Line[], a: { x: number; y: number }, b: { x
   const time: number[] = [];
   lines.forEach((l, li) => {
     const m = BALANCE.modes[l.mode];
+    const speed = lineTraits(l).speedKmh;
     let straight = 0;
     for (let i = 1; i < l.stops.length; i++) straight += Math.hypot(l.stops[i].x - l.stops[i - 1].x, l.stops[i].y - l.stops[i - 1].y);
     // le tracé réel est plus long que la ligne droite entre arrêts
@@ -25,7 +27,7 @@ export function travelMinutes(lines: Line[], a: { x: number; y: number }, b: { x
     first.push(nodes.length);
     l.stops.forEach((s, i) => {
       const next = l.stops[i + 1];
-      hop.push(next ? ((Math.hypot(next.x - s.x, next.y - s.y) * detour) / 1000 / m.speedKmh) * 60 : Infinity);
+      hop.push(next ? ((Math.hypot(next.x - s.x, next.y - s.y) * detour) / 1000 / speed) * 60 : Infinity);
       nodes.push({ line: li, x: s.x, y: s.y, end: Math.hypot(s.x - b.x, s.y - b.y) <= m.radius });
       time.push(Math.hypot(s.x - a.x, s.y - a.y) <= m.radius ? WAIT : Infinity);
     });

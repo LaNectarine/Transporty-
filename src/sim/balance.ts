@@ -59,6 +59,17 @@ export interface Balance {
   /** Duel avec le réseau réel : arrêts supposés tous les N mètres, quartier relié si un arrêt est à moins de R mètres, prime par manche gagnée. */
   duel: { stopGapM: Record<Mode, number>; districtRadiusM: number; bonus: number };
   /** Demandes des habitants. */
+  /** améliorations de ligne : effets (multiplicateurs) et prix */
+  upgrades: {
+    /** voie rapide : prix [fixe, par km] selon le mode */
+    lane: { speed: number; demand: number; cost: Record<Mode, [number, number]> };
+    /** véhicules longs : prix en part du prix des véhicules de la ligne */
+    long: { capacity: number; upkeep: number; cost: number };
+    /** service de nuit : prix en part du prix d'un véhicule */
+    night: { demand: number; upkeep: number; cost: number };
+    /** arrêts confortables : prix en part du prix des arrêts de la ligne */
+    comfort: { appeal: number; demand: number; cost: number };
+  };
   requests: {
     maxActive: number;
     /** part des demandes qui sont un défi de trajet (aller de a à b en un temps donné) */
@@ -136,6 +147,12 @@ export const BALANCE: Balance = {
   growthRise: 2,
   voiceEveryMonths: 3,
   duel: { stopGapM: { bus: 350, tram: 500, metro: 800, rer: 2000 }, districtRadiusM: 400, bonus: 50000 },
+  upgrades: {
+    lane: { speed: 1.25, demand: 1.08, cost: { bus: [30_000, 6_000], tram: [90_000, 18_000], metro: [250_000, 40_000], rer: [250_000, 25_000] } },
+    long: { capacity: 1.4, upkeep: 1.15, cost: 0.4 },
+    night: { demand: 1.12, upkeep: 1.12, cost: 0.5 },
+    comfort: { appeal: 1.3, demand: 1.05, cost: 0.5 },
+  },
   requests: {
     maxActive: 3,
     timeChance: 0.25,

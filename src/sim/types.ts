@@ -22,6 +22,8 @@ export interface Line {
   path: Pt[];
   lengthM: number;
   vehicles: number;
+  /** améliorations achetées pour cette ligne */
+  upgrades?: ('lane' | 'long' | 'night' | 'comfort')[];
 }
 
 export interface LineStats {
