@@ -32,7 +32,7 @@ export type GameEvent =
 
 export type ActionResult =
   | { ok: true; lineId?: number }
-  | { ok: false; reason: 'funds' | 'locked' | 'invalid' | 'no-route' };
+  | { ok: false; reason: 'funds' | 'locked' | 'invalid' | 'no-route'; lineId?: undefined };
 
 /** Distance minimale entre deux arrêts consécutifs, en mètres. */
 const MIN_STOP_GAP = 30;
