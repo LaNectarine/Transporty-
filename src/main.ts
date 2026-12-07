@@ -22,7 +22,8 @@ import { createRequestsPanel, requestTitle } from './ui/requestsPanel';
 import { createView, type View } from './render/scene';
 import { BALANCE } from './sim/balance';
 import { Game, dateLabel, type GameState } from './sim/game';
-import { clearGame, loadGame, safeStorage, saveGame } from './sim/save';
+import { migrateState } from './sim/migrate';
+import { clearGame, exportSave, importSave, readSave, safeStorage, saveGame } from './sim/save';
 import { createBuildTool } from './ui/buildTool';
 import { el, euros, int, percent } from './ui/dom';
 import { showHome, type HomeCity } from './ui/home';
@@ -46,7 +47,7 @@ const storage = safeStorage(() => window.localStorage);
 
 const MODE_NAME = { bus: 'bus', boat: 'bateau', tram: 'tram', metro: 'métro', rer: 'RER' } as const;
 
-function startGame(app: HTMLElement, view: View, city: CityData, saved: GameState | null): void {
+function startGame(app: HTMLElement, view: View, city: CityData, saved: GameState | null, notice?: [string, string]): void {
   const game = new Game(city, saved ?? undefined);
   window.__game = game;
   view.rig.setIdle(false);
@@ -352,6 +353,7 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
     }
   });
 
+  if (notice) toasts.show(notice[0], notice[1], 16);
   if (!saved) {
     toasts.show(
       `Bienvenue à ${city.name}`,
@@ -376,23 +378,32 @@ async function start(): Promise<void> {
   let city = await loadCity(id);
   let view = createView(app, city);
   view.rig.setIdle(true);
-  const versions = new Map([[id, city.version]]);
   const begin = (fresh: boolean) => {
     if (fresh) clearGame(storage, city.id);
     savePrefs(storage, { ...loadPrefs(storage), city: city.id });
-    startGame(app, view, city, fresh ? null : loadGame(storage, city.id, city.version));
+    const saved = fresh ? null : readSave(storage, city.id);
+    if (!saved || saved.cityVersion === city.version) return startGame(app, view, city, saved);
+    // la carte a changé depuis cette partie : on l'adapte plutôt que de la perdre
+    const m = migrateState(saved, city);
+    startGame(app, view, city, m.state, [
+      `La carte de ${city.name} a été mise à jour`,
+      `Votre partie a été adaptée : ${m.kept} ligne${m.kept > 1 ? 's' : ''} retracée${m.kept > 1 ? 's' : ''} sur la nouvelle carte` +
+        (m.dropped.length ? `, ${m.dropped.join(', ')} ${m.dropped.length > 1 ? 'retirées et remboursées' : 'retirée et remboursée'} en entier` : '') +
+        '. Les demandes en cours repartent de zéro.',
+    ]);
   };
   showHome(app, {
     cities: CITIES,
     selected: id,
     // tant qu'une ville n'a pas été ouverte, on ne sait pas si sa partie est encore valable : on regarde juste s'il y en a une
-    hasSave: (c) => (versions.has(c) ? !!loadGame(storage, c, versions.get(c)!) : storage.getItem(`transporty.save.${c}`) !== null),
+    hasSave: (c) => readSave(storage, c) !== null,
+    exportSave: (c) => exportSave(storage, c),
+    importSave: (text) => importSave(storage, text, CITIES.map((c) => c.id)),
     onPick: async (next) => {
       const loaded = await loadCity(next);
       view.dispose();
       id = next;
       city = loaded;
-      versions.set(id, city.version);
       view = createView(app, city);
       view.rig.setIdle(true);
     },

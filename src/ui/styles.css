@@ -1863,3 +1863,32 @@ div.goal {
   color: var(--ink-soft);
   white-space: nowrap;
 }
+
+.home-files {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
+  margin-top: 12px;
+  font-size: 12px;
+}
+
+.home-files .link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.home-files .link:hover {
+  color: var(--ink);
+}
+
+.home-files .message {
+  flex-basis: 100%;
+  text-align: center;
+  color: var(--ink-soft);
+}

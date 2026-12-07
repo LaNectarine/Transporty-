@@ -108,6 +108,40 @@ function isState(s: unknown): s is GameState {
   );
 }
 
+/** Partie sauvegardée telle quelle, quelle que soit la version de la carte ; null si elle est absente ou illisible. */
+export function readSave(storage: Storage, cityId: string): GameState | null {
+  try {
+    const raw = storage.getItem(key(cityId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { version?: number; state?: unknown };
+    if (parsed.version !== SAVE_VERSION || !isState(parsed.state)) return null;
+    return parsed.state.cityId === cityId ? parsed.state : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Le texte d'une partie, à garder dans un fichier ; null s'il n'y a pas de partie lisible. */
+export function exportSave(storage: Storage, cityId: string): string | null {
+  const state = readSave(storage, cityId);
+  return state ? JSON.stringify({ version: SAVE_VERSION, state }) : null;
+}
+
+/**
+ * Reprend une partie depuis le texte d'un fichier exporté : elle remplace celle de sa ville.
+ * Renvoie la ville concernée, ou null si le fichier n'est pas une partie de l'une des villes connues.
+ */
+export function importSave(storage: Storage, text: string, cityIds: string[]): string | null {
+  try {
+    const parsed = JSON.parse(text) as { version?: number; state?: unknown };
+    if (parsed.version !== SAVE_VERSION || !isState(parsed.state) || !cityIds.includes(parsed.state.cityId)) return null;
+    storage.setItem(key(parsed.state.cityId), JSON.stringify({ version: SAVE_VERSION, state: parsed.state }));
+    return parsed.state.cityId;
+  } catch {
+    return null;
+  }
+}
+
 /** Partie sauvegardée, ou null si elle est absente, illisible, d'une autre version du jeu ou d'une autre version de la carte. */
 export function loadGame(storage: Storage, cityId: string, cityVersion = ''): GameState | null {
   try {

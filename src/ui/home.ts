@@ -20,6 +20,10 @@ export function showHome(
     cities: HomeCity[];
     selected: string;
     hasSave(id: string): boolean;
+    /** le texte de la partie de cette ville, à enregistrer dans un fichier */
+    exportSave(id: string): string | null;
+    /** reprend une partie depuis le texte d'un fichier ; renvoie sa ville, ou null si le fichier ne convient pas */
+    importSave(text: string): string | null;
     onPick(id: string): Promise<void>;
     onNew(): void;
     onContinue(): void;
@@ -88,7 +92,45 @@ export function showHome(
       else if (step === 'confirmed') leave(opts.onNew);
     });
     actions.appendChild(fresh);
+
+    // garder sa partie dans un fichier, ou la reprendre sur un autre appareil
+    files.replaceChildren();
+    if (hasSave) {
+      const out = el('button', 'link', 'Exporter la partie', { 'data-action': 'export', title: 'Enregistrer la partie de cette ville dans un fichier' });
+      out.addEventListener('click', () => {
+        const text = opts.exportSave(selected);
+        if (!text) return;
+        const a = el('a', '', '', { download: `transporty-${selected}-${new Date().toISOString().slice(0, 10)}.json` });
+        a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      });
+      files.appendChild(out);
+    }
+    const into = el('button', 'link', 'Importer une partie', { 'data-action': 'import', title: 'Reprendre une partie depuis un fichier exporté' });
+    into.addEventListener('click', () => picker.click());
+    files.append(into, message);
   };
+  const files = el('div', 'home-files');
+  const message = el('small', 'message');
+  const picker = el('input', '', '', { type: 'file', accept: '.json,application/json', 'data-field': 'import-file' });
+  picker.hidden = true;
+  picker.addEventListener('change', () => {
+    const file = picker.files?.[0];
+    picker.value = '';
+    if (!file || busy) return;
+    void file.text().then((text) => {
+      const id = opts.importSave(text);
+      if (!id) {
+        message.textContent = 'Ce fichier n’est pas une partie de Transporty.';
+        return;
+      }
+      message.textContent = `Partie de ${opts.cities.find((c) => c.id === id)?.name ?? id} importée.`;
+      if (id === selected) return sync();
+      buttons.find((b) => b.id === id)?.b.click();
+    });
+  });
+  card.append(files, picker);
   sync();
   screen.appendChild(card);
   parent.appendChild(screen);
