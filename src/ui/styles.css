@@ -1,13 +1,18 @@
 :root {
-  --ink: #5b4a42;
-  --ink-soft: #8d7a70;
-  --panel: rgba(255, 250, 243, 0.82);
-  --panel-solid: #fffaf3;
-  --line: rgba(120, 95, 80, 0.14);
-  --accent: #e8927c;
-  --mint: #8fcfb4;
-  --shadow: 0 10px 30px rgba(120, 90, 70, 0.14);
-  font-family: ui-rounded, 'Nunito', 'Quicksand', 'Segoe UI', system-ui, sans-serif;
+  --ink: #0f1f3a;
+  --ink-soft: #5a6b85;
+  --panel: rgba(255, 255, 255, 0.95);
+  --panel-solid: #fff;
+  --line: rgba(15, 31, 58, 0.13);
+  --accent: #e5484d;
+  --mint: #1f9d6b;
+  --coral: #0f1f3a;
+  --night: #0f1f3a;
+  --signal: #ffc81a;
+  --shadow: 0 1px 0 rgba(15, 31, 58, 0.05), 0 10px 28px rgba(15, 31, 58, 0.16);
+  --display: 'Barlow Condensed', 'Arial Narrow', 'Barlow', system-ui, sans-serif;
+  font-family: 'Barlow', 'Segoe UI', system-ui, sans-serif;
+  font-weight: 500;
   color: var(--ink);
 }
 
@@ -15,7 +20,7 @@ html, body, #app {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #f4ecdf;
+  background: #dfe7ee;
 }
 
 .view {
@@ -127,17 +132,18 @@ button {
   font: inherit;
   color: inherit;
   border: 0;
-  border-radius: 14px;
+  border-radius: 8px;
   padding: 8px 14px;
-  background: rgba(255, 255, 255, 0.7);
+  background: #fff;
+  font-weight: 600;
   box-shadow: inset 0 0 0 1px var(--line);
   cursor: pointer;
   transition: background 0.25s, transform 0.25s, box-shadow 0.25s, opacity 0.25s;
 }
 
 button:hover:not(:disabled) {
-  background: #fff;
-  transform: translateY(-1px);
+  background: #f1f5fa;
+  box-shadow: inset 0 0 0 1px rgba(15, 31, 58, 0.3);
 }
 
 button:disabled {
@@ -148,22 +154,33 @@ button:disabled {
 button.on,
 button.primary,
 a.button.primary {
-  background: var(--accent);
+  background: var(--night);
   color: #fff;
-  box-shadow: 0 6px 16px rgba(232, 146, 124, 0.35);
+  box-shadow: none;
 }
 
-button.on:hover:not(:disabled),
+button.primary,
+a.button.primary {
+  background: var(--signal);
+  color: var(--ink);
+  font-weight: 700;
+  box-shadow: inset 0 -2px 0 rgba(15, 31, 58, 0.18);
+}
+
+button.on:hover:not(:disabled) {
+  background: #1c315a;
+  box-shadow: none;
+}
+
 button.primary:hover:not(:disabled) {
-  background: #ec9d88;
+  background: #ffd84d;
+  box-shadow: inset 0 -2px 0 rgba(15, 31, 58, 0.18);
 }
 
 .panel {
   background: var(--panel);
-  backdrop-filter: blur(14px) saturate(1.1);
-  -webkit-backdrop-filter: blur(14px) saturate(1.1);
-  border-radius: 22px;
-  box-shadow: var(--shadow), inset 0 0 0 1px rgba(255, 255, 255, 0.6);
+  border-radius: 12px;
+  box-shadow: var(--shadow), inset 0 0 0 1px var(--line);
 }
 
 .hidden {
@@ -838,7 +855,7 @@ button.city small {
   border-radius: 50%;
   font-size: 16px;
   background: var(--panel);
-  backdrop-filter: blur(10px);
+  box-shadow: var(--shadow), inset 0 0 0 1px var(--line);
 }
 
 .prefs button.off {
@@ -2003,6 +2020,579 @@ div.goal {
     opacity: 0;
     translate: 0 10px;
   }
+}
+
+
+/* ---------- identité : signalétique de réseau ---------- */
+.stat .label,
+.layers .label,
+.line-list .group,
+.journal .label,
+.requests > .label,
+.duel > .label,
+.transit-legend > .label,
+.book-scroll > .label,
+.ending .label,
+.city small {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: 0.09em;
+}
+
+/* la barre haute : un tableau des départs */
+.hud.panel {
+  background: var(--night);
+  color: #fff;
+  border-radius: 12px;
+  box-shadow: 0 10px 28px rgba(15, 31, 58, 0.3);
+}
+
+.hud .stat .label {
+  color: #93a4c0;
+}
+
+.hud .stat b {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  color: var(--signal);
+}
+
+.hud .date b {
+  color: #fff;
+}
+
+.hud .stat small {
+  color: #6fdcae;
+}
+
+.hud .low {
+  color: #ff8589 !important;
+}
+
+.hud .stat + .stat {
+  padding-left: 22px;
+  box-shadow: -1px 0 0 rgba(255, 255, 255, 0.12);
+}
+
+.hud button {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+}
+
+.hud button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.2);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3);
+}
+
+.hud button.on,
+.hud button.on:hover:not(:disabled) {
+  background: var(--signal);
+  color: var(--ink);
+  box-shadow: none;
+}
+
+.hud .month-bar {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.hud .month-bar i {
+  background: var(--signal);
+}
+
+.hud .date .moment {
+  color: #93a4c0;
+}
+
+/* la barre d'outils : une pastille par mode */
+.toolbar {
+  gap: 14px;
+  padding: 8px 12px 8px 8px;
+  max-width: calc(100% - 132px);
+  box-sizing: border-box;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.toolbar .layers .label {
+  display: none;
+}
+
+.toolbar .mode {
+  flex: none;
+}
+
+@media (max-width: 1500px) {
+  .toolbar .mode {
+    padding-right: 8px;
+  }
+
+  .toolbar .mode.locked small {
+    display: none;
+  }
+}
+
+.side {
+  bottom: 250px;
+}
+
+.modes {
+  gap: 4px;
+}
+
+.mode {
+  gap: 9px;
+  padding: 6px 12px 6px 6px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.mode:hover:not(:disabled) {
+  background: #eef3f9;
+  box-shadow: none;
+}
+
+.mode b {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 17px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  line-height: 1.1;
+}
+
+.mode small {
+  opacity: 1;
+  color: var(--ink-soft);
+  font-weight: 500;
+}
+
+.mode .icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--mode, var(--night));
+  color: #fff;
+  font-size: 0;
+}
+
+.mode .icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.mode.locked .icon {
+  filter: none;
+  background: #c9d2de;
+}
+
+.mode.locked b {
+  color: var(--ink-soft);
+}
+
+.mode.on,
+.mode.on:hover:not(:disabled) {
+  background: var(--night);
+  color: #fff;
+}
+
+.mode.on small {
+  color: #b9c6dc;
+}
+
+.mode .gauge {
+  left: 6px;
+  bottom: 2px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--signal);
+  max-width: calc(100% - 12px);
+}
+
+.layers {
+  padding-left: 14px;
+  box-shadow: -1px 0 0 var(--line);
+}
+
+.layers button {
+  font-size: 13px;
+  padding: 7px 11px;
+  border-radius: 999px;
+}
+
+/* aide de tracé */
+.hint {
+  font-weight: 600;
+}
+
+/* lignes : des indices de ligne comme sur un plan */
+.chip {
+  border-radius: 8px;
+  font-weight: 700;
+  font-family: var(--display);
+  font-size: 15px;
+  letter-spacing: 0.02em;
+}
+
+.chip i {
+  width: 11px;
+  height: 11px;
+  box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgba(15, 31, 58, 0.18);
+}
+
+/* fiche de ligne : un bandeau de plaque de ligne, puis les chiffres */
+.line-panel {
+  padding-top: 0;
+}
+
+.line-panel .head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0 -16px 2px;
+  padding: 12px 10px 12px 14px;
+  background: var(--night);
+  color: #fff;
+  border-radius: 12px 12px 0 0;
+}
+
+.line-panel .head b {
+  font-family: var(--display);
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.line-panel .head i {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  color: #fff;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9);
+}
+
+.line-panel .head i svg {
+  width: 20px;
+  height: 20px;
+}
+
+.line-panel .head button {
+  color: #fff;
+  border-radius: 6px;
+}
+
+.line-panel .head button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow: none;
+}
+
+.line-panel .edit.on {
+  color: var(--signal);
+}
+
+.line-panel .row {
+  align-items: baseline;
+  font-size: 13.5px;
+}
+
+.line-panel .row b {
+  font-family: var(--display);
+  font-size: 18px;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.line-panel .note {
+  border-radius: 8px;
+  border-left: 4px solid var(--accent);
+  background: #fdecec;
+  color: #a62b30;
+  font-weight: 600;
+}
+
+.vehicles {
+  border-radius: 10px;
+  background: #f1f5fa;
+}
+
+.vehicles span {
+  font-family: var(--display);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.vehicles small {
+  font-family: 'Barlow', system-ui, sans-serif;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.period .track i {
+  border-radius: 2px;
+}
+
+/* repères de la carte : épingles de couleur, pictogramme blanc */
+.places i {
+  width: 26px;
+  height: 26px;
+  color: #fff;
+}
+
+.places i svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2.2;
+}
+
+.places i::before {
+  background: var(--pin, var(--night));
+  box-shadow: 0 2px 6px rgba(15, 31, 58, 0.4), inset 0 0 0 1.5px rgba(255, 255, 255, 0.95);
+}
+
+.places span.strong i::before {
+  box-shadow: 0 3px 10px rgba(15, 31, 58, 0.45), inset 0 0 0 2px #fff, 0 0 0 3px var(--signal);
+}
+
+.places b {
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 1px 3px rgba(15, 31, 58, 0.18);
+  font-size: 11.5px;
+}
+
+.places span.park i::before {
+  background: #0b63ce;
+  box-shadow: 0 2px 6px rgba(15, 31, 58, 0.4), inset 0 0 0 1.5px #fff;
+}
+
+.places span.park.idle i::before {
+  background: #93a1b5;
+}
+
+.places span.park.bad i::before {
+  background: var(--accent);
+}
+
+.places span.hub i {
+  color: var(--ink);
+}
+
+.places span.hub i::before {
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(15, 31, 58, 0.35), inset 0 0 0 2.5px var(--night);
+}
+
+.request {
+  border-radius: 10px;
+}
+
+.request .reward {
+  font-family: var(--display);
+  font-size: 16px;
+  font-weight: 700;
+  color: #b56a00;
+}
+
+.journal .tabs {
+  gap: 0;
+  padding: 3px;
+  border-radius: 9px;
+  background: #e9eef5;
+}
+
+.journal .tabs button {
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink-soft);
+  font-family: var(--display);
+  font-size: 15px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.journal .tabs button.on {
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgba(15, 31, 58, 0.2);
+}
+
+.journal .request,
+div.goal {
+  background: #f5f8fc;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.bar,
+.month-bar {
+  background: rgba(15, 31, 58, 0.1);
+}
+
+.bar i {
+  background: #f08c00;
+}
+
+.toast {
+  border-left: 4px solid var(--signal);
+}
+
+/* étiquettes de la carte */
+.labels span {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(15, 31, 58, 0.62);
+  text-shadow: 0 0 4px #fff, 0 0 2px #fff, 0 0 1px #fff;
+}
+
+.night .labels span {
+  color: rgba(226, 235, 255, 0.85);
+  text-shadow: 0 0 6px #0b1530, 0 0 3px #0b1530, 0 0 2px #0b1530;
+}
+
+.places b {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* accueil : l'affiche du réseau */
+.home {
+  background: linear-gradient(180deg, rgba(15, 31, 58, 0.55), rgba(15, 31, 58, 0.82));
+}
+
+.home-card.panel {
+  position: relative;
+  padding: 40px 44px 32px;
+  max-width: 580px;
+  background: var(--night);
+  color: #fff;
+  border-radius: 16px;
+  box-shadow: 0 30px 80px rgba(5, 12, 28, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.home-card.panel::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 6px;
+  background: linear-gradient(90deg, #e5484d 0 25%, var(--signal) 25% 50%, #1f9d6b 50% 75%, #0b84d8 75%);
+}
+
+.logo-mark {
+  height: 56px;
+  margin-bottom: 10px;
+}
+
+.home-card h1 {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 76px;
+  line-height: 0.95;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #fff;
+}
+
+.tagline {
+  margin: 10px 0 28px;
+  color: #a9b8d3;
+  font-size: 17px;
+}
+
+.cities {
+  gap: 10px;
+}
+
+.city {
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
+button.city {
+  flex: 1 1 220px;
+  padding: 14px 16px;
+  text-align: left;
+  font-family: var(--display);
+  font-size: 26px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  line-height: 1.05;
+}
+
+button.city:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3);
+  transform: none;
+}
+
+button.city small {
+  margin-top: 4px;
+  font-family: 'Barlow', system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  color: #a9b8d3;
+}
+
+.city.active,
+button.city.active:hover:not(:disabled) {
+  background: #fff;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 3px var(--signal);
+}
+
+button.city.active small {
+  color: var(--ink-soft);
+}
+
+.city.soon {
+  flex: 0 0 auto;
+  order: 2;
+  padding: 6px 12px;
+  opacity: 0.5;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.cities::after {
+  content: '';
+  flex: 0 0 100%;
+  order: 1;
+}
+
+.home-actions button {
+  padding: 13px 30px;
+  font-family: var(--display);
+  font-size: 22px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.home-actions button:not(.primary) {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+}
+
+.home-files .link {
+  color: #a9b8d3;
+}
+
+.veil {
+  background: rgba(15, 31, 58, 0.45);
 }
 
 /* ---------- téléphone ---------- */

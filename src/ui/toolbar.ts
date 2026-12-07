@@ -2,9 +2,17 @@ import type { Overlay } from '../render/overlays';
 import { BALANCE } from '../sim/balance';
 import type { Game } from '../sim/game';
 import { cityModes, type Mode } from '../sim/types';
+import { MODE_COLOR } from '../render/linesView';
 import { el, int } from './dom';
+import { MODE_ICON } from './icons';
 
-const ICON: Record<Mode, string> = { bus: '🚌', boat: '⛴️', tram: '🚊', metro: '🚇', rer: '🚆' };
+function roundel(kind: Mode | 'parking', color: string): HTMLElement {
+  const icon = el('span', 'icon');
+  icon.innerHTML = MODE_ICON[kind];
+  icon.style.setProperty('--mode', color);
+  return icon;
+}
+
 const LABEL: Record<Mode, string> = { bus: 'Bus', boat: 'Navette', tram: 'Tram', metro: 'Métro', rer: 'RER' };
 const LAYERS: [Exclude<Overlay, 'none'>, string][] = [
   ['population', 'Habitants'],
@@ -28,7 +36,7 @@ export function createToolbar(
   const modeButtons = new Map<Mode, { button: HTMLButtonElement; sub: HTMLElement; gauge: HTMLElement }>();
   for (const mode of cityModes(game.city)) {
     const button = el('button', 'mode', '', { 'data-mode': mode });
-    button.appendChild(el('span', 'icon', ICON[mode]));
+    button.appendChild(roundel(mode, MODE_COLOR[mode]));
     const text = el('span', 'text');
     text.appendChild(el('b', '', LABEL[mode]));
     const sub = el('small');
@@ -41,7 +49,7 @@ export function createToolbar(
     modeButtons.set(mode, { button, sub, gauge });
   }
   const park = el('button', 'mode', '', { 'data-tool': 'parking' });
-  park.appendChild(el('span', 'icon', '🅿️'));
+  park.appendChild(roundel('parking', '#0b63ce'));
   const parkText = el('span', 'text');
   parkText.appendChild(el('b', '', 'P+R'));
   const parkSub = el('small');

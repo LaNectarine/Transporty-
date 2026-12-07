@@ -22,7 +22,7 @@ const VEHICLE: Record<Mode, { len: number; w: number; h: number; kmh: number }> 
   metro: { len: 40, w: 4.6, h: 4.2, kmh: 35 },
   rer: { len: 60, w: 5, h: 4.6, kmh: 60 },
 };
-export const MODE_COLOR: Record<Mode, string> = { bus: '#e8927c', boat: '#4fa8a0', tram: '#6fb5c9', metro: '#c59ad6', rer: '#7d9be0' };
+export const MODE_COLOR: Record<Mode, string> = { bus: '#e5484d', boat: '#0f9bb3', tram: '#1f9d6b', metro: '#8e4ec6', rer: '#3358d4' };
 /** Les véhicules roulent bien plus vite qu'en vrai, pour que la ville paraisse vivante. */
 const VISUAL_SPEED = 9;
 

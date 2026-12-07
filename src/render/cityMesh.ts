@@ -2,18 +2,19 @@ import * as THREE from 'three';
 import type { CityData, Pt, RoadClass } from '../city/types';
 
 export const PALETTE = {
-  background: 0xf4ecdf,
-  ground: 0xe8dccb,
-  water: 0x9fd6d2,
-  park: 0xbcd3b0,
-  rail: 0xb7aec4,
-  road: 0xefe6d6,
-  roadMajor: 0xf9f2e5,
-  motorway: 0xf6dcbd,
+  background: 0xdfe7ee,
+  ground: 0xf0ece2,
+  water: 0x7fc4e6,
+  park: 0xa8d79b,
+  rail: 0x8a93a8,
+  road: 0xfaf8f3,
+  roadMajor: 0xffffff,
+  motorway: 0xffd98a,
 };
 
-const WALL_TINTS = [0xfffaf2, 0xfdf3e6, 0xfef6ec, 0xfbeee2, 0xfff8ea, 0xfaf0e8];
-const ROOF_TINTS = [0xfbeedd, 0xf7e4d0, 0xfcf1e2, 0xf4dccb, 0xf9e8d8];
+// murs clairs, toits de tuiles : la ville du Midi vue d'en haut
+const WALL_TINTS = [0xffffff, 0xfbf6ee, 0xf7efe2, 0xfdf9f3, 0xf4ede3, 0xfaf3ea];
+const ROOF_TINTS = [0xeab195, 0xe4a388, 0xf0c2a8, 0xdf9a7e, 0xf3d0bb, 0xece8e1, 0xdedbd5, 0xf2ddcd];
 
 export const ROAD_WIDTH: Record<RoadClass, number> = {
   residential: 7,

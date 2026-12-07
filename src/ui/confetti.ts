@@ -1,4 +1,4 @@
-const COLORS = ['#e8927c', '#6fb5c9', '#9bc27a', '#c59ad6', '#f0b85a', '#7d9be0'];
+const COLORS = ['#e5484d', '#0b84d8', '#1f9d6b', '#8e4ec6', '#ffc81a', '#3358d4'];
 
 /** Une pluie de confettis pastel, brève et sans interaction. */
 export function confetti(parent: HTMLElement, count = 60): void {

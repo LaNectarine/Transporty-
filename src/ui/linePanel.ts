@@ -5,6 +5,7 @@ import type { Mode } from '../sim/types';
 import { createConfirm } from './confirm';
 import { diagnose } from './diagnosis';
 import { el, euros, int, percent, signedEuros } from './dom';
+import { MODE_ICON } from './icons';
 import { lineChart } from './lineChart';
 import { transfersOf } from '../sim/transfers';
 import { PERIOD_IDS, type PeriodId } from '../sim/types';
@@ -120,6 +121,7 @@ export function createLinePanel(
     const head = el('div', 'head');
     const dot = el('i');
     dot.style.background = line.color;
+    dot.innerHTML = MODE_ICON[line.mode];
     const close = el('button', 'close', '×', { title: 'Fermer' });
     close.addEventListener('click', () => select(null));
     const edit = el('button', `edit${editing ? ' on' : ''}`, '✎', {

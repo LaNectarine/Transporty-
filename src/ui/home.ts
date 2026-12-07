@@ -1,5 +1,6 @@
 import { createConfirm } from './confirm';
 import { el } from './dom';
+import { LOGO_MARK } from './icons';
 
 export interface HomeCity {
   id: string;
@@ -31,6 +32,9 @@ export function showHome(
 ): void {
   const screen = el('div', 'home');
   const card = el('div', 'home-card panel');
+  const mark = el('div', 'logo-mark');
+  mark.innerHTML = LOGO_MARK;
+  card.appendChild(mark);
   card.appendChild(el('h1', '', 'Transporty'));
   card.appendChild(el('p', 'tagline', 'Dessinez tranquillement les transports de votre ville.'));
 

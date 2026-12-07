@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PLACE_PIN } from '../ui/icons';
 import type { CityData, Pt } from '../city/types';
 import { createCameraRig, type CameraRig } from './camera';
 import { createCityMesh, PALETTE, raiseBuildings, toWorld } from './cityMesh';
@@ -32,25 +33,22 @@ export interface View {
 const SKY = {
   dayLight: new THREE.Color(0xffffff),
   nightLight: new THREE.Color(0x8ea3e6),
-  dayGround: new THREE.Color(0xead9c4),
-  nightGround: new THREE.Color(0x3a3f66),
+  dayGround: new THREE.Color(0xd9dfe6),
+  nightGround: new THREE.Color(0x26305a),
   sun: new THREE.Color(0xfff1df),
   moon: new THREE.Color(0x9db4ff),
   dusk: new THREE.Color(0xffa76a),
   dayBack: new THREE.Color(PALETTE.background),
-  nightBack: new THREE.Color(0x2c3354),
-  duskBack: new THREE.Color(0xf3b48c),
+  nightBack: new THREE.Color(0x101a33),
+  duskBack: new THREE.Color(0xf2a67e),
 };
 
-const PLACE_ICON: Record<string, string> = {
-  gare: '🚉', centre: '⭐', hopital: '🏥', campus: '🎓', stade: '🏟️', commerce: '🛍️', loisirs: '🌳', plage: '🏖️', culture: '🎭', mairie: '🏛️', ecole: '🏫',
-};
-function placeIcon(p: { name: string; kind: string }): string {
-  if (/maritime|port\b/i.test(p.name) && p.kind === 'gare') return '⛴️';
-  if (/a[ée]ro/i.test(p.name)) return '✈️';
-  if (/plage|baie/i.test(p.name)) return '🏖️';
-  if (/aquarium/i.test(p.name)) return '🐠';
-  return PLACE_ICON[p.kind] ?? '📍';
+/** L'épingle d'un lieu : son type, sauf pour un port, un aéroport ou une plage reconnus à leur nom. */
+function placePin(p: { name: string; kind: string }): { color: string; icon: string } {
+  if (/maritime|port\b/i.test(p.name) && (p.kind === 'gare' || p.kind === 'plage')) return PLACE_PIN.port;
+  if (/a[ée]ro/i.test(p.name)) return PLACE_PIN.aeroport;
+  if (/plage|baie/i.test(p.name)) return PLACE_PIN.plage;
+  return PLACE_PIN[p.kind] ?? PLACE_PIN.autre;
 }
 
 export function createView(container: HTMLElement, city: CityData): View {
@@ -67,7 +65,7 @@ export function createView(container: HTMLElement, city: CityData): View {
   const fog = new THREE.Fog(PALETTE.background, 1000, 20000);
   scene.fog = fog;
 
-  const hemi = new THREE.HemisphereLight(0xffffff, 0xead9c4, 2.2);
+  const hemi = new THREE.HemisphereLight(0xffffff, 0xd9dfe6, 2.2);
   scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff1df, 1.55);
   sun.castShadow = true;
@@ -105,7 +103,9 @@ export function createView(container: HTMLElement, city: CityData): View {
     // collèges et lycées, nombreux : visibles seulement de près
     if (p.kind === 'ecole') el.className = 'minor';
     const icon = document.createElement('i');
-    icon.textContent = placeIcon(p);
+    const pin = placePin(p);
+    icon.innerHTML = pin.icon;
+    icon.style.setProperty('--pin', pin.color);
     const name = document.createElement('b');
     name.textContent = p.name;
     el.append(icon, name);
