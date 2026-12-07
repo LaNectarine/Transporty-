@@ -103,7 +103,7 @@ export function createBuildTool(view: View, game: Game, lines: LinesView, ui: Bu
     ui.hint(
       `${stops.length} arrêts · ${(preview.lengthM / 1000).toFixed(1).replace('.', ',')} km · ` +
         `${int(preview.popCaptured)} habitants desservis · coût ${euros(preview.cost)}` +
-        (tooDear ? ' — budget insuffisant' : ' · Entrée pour terminer'),
+        (tooDear ? ` — il manque ${euros(preview.cost - game.state.money)}` : ' · Entrée pour terminer'),
       tooDear,
     );
   };
@@ -134,7 +134,17 @@ export function createBuildTool(view: View, game: Game, lines: LinesView, ui: Bu
   const finish = () => {
     if (!mode || extending !== null || moving || editing) return;
     const res = game.createLine(mode, stops);
-    if (!res.ok) return ui.hint(REASONS[res.reason], true);
+    if (!res.ok) {
+      // faute de budget, on rappelle le prix de la ligne et ce qui manque
+      const preview = res.reason === 'funds' ? game.preview(mode, stops) : null;
+      if (!preview) return ui.hint(REASONS[res.reason], true);
+      const short = preview.cost - game.state.money;
+      return ui.hint(
+        `Cette ligne coûte ${euros(preview.cost)}` +
+          (short > 0 ? ` : il manque ${euros(short)}. Retirez un arrêt ou attendez la prochaine recette.` : ' : le budget est dans le rouge, attendez de repasser en positif.'),
+        true,
+      );
+    }
     const id = res.lineId!;
     reset();
     ui.onLineCreated(id);
@@ -288,7 +298,7 @@ export function createBuildTool(view: View, game: Game, lines: LinesView, ui: Bu
       if (!preview) return ui.hint(REASONS['no-route'], true);
       const res = game.extendLine(extending, preview.end, stop);
       lines.setDraft(mode, [], null, null);
-      if (!res.ok) ui.hint(REASONS[res.reason], true);
+      if (!res.ok) ui.hint(res.reason === 'funds' ? `Ce prolongement coûte ${euros(preview.cost)} : budget insuffisant pour le moment.` : REASONS[res.reason], true);
       else instructions();
       return;
     }
