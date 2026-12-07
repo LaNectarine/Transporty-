@@ -61,7 +61,8 @@ export interface CityData {
   parks: Pt[][];
   grid: CityGrid;
   offMapStations: OffMapStation[];
-  labels: { name: string; x: number; y: number }[];
+  /** `in` : commune voisine dont ce lieu-dit fait partie */
+  labels: { name: string; x: number; y: number; in?: string }[];
   /** lieux connus de la ville (gare, hôpital, stade…), que les habitants demandent à relier */
   places?: { name: string; x: number; y: number; kind: string }[];
   /** nom du réseau réel, par exemple « TaM » */

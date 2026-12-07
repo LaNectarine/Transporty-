@@ -30,6 +30,12 @@ describe('quartiers oubliés', () => {
     expect(forgottenDistricts(c, [line([9, 12]), line([1, 17])])).toEqual([]);
   });
 
+  it('compte un lieu-dit avec sa commune', () => {
+    const c = city();
+    c.labels.push({ name: 'Le Mas', x: 4625, y: 125, in: 'Est' });
+    expect(forgottenDistricts(c, []).map((d) => [d.name, d.unserved])).toEqual([['Centre', 9_000], ['Ouest', 4_000], ['Est', 2_300]]);
+  });
+
   it('se limite aux plus peuplés', () => {
     expect(forgottenDistricts(city(), [], 2).map((d) => d.name)).toEqual(['Centre', 'Ouest']);
   });
