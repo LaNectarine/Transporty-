@@ -34,6 +34,7 @@ const CATALOGUE: Record<string, [title: string, months: number[], length: number
   culture: [['Festival de musique', [6], 1], ['Saison des spectacles', [9, 10, 0, 1], 2]],
   centre: [['Marché de Noël', [11], 1], ['Fête de la musique', [5], 1], ['Grande braderie', [8], 1]],
   loisirs: [['Fête des jardins', [3, 4], 1], ['Journées du patrimoine', [8], 1], ['Pique-nique géant', [5, 6], 1]],
+  plage: [['Feu d’artifice du 14 juillet', [6], 1], ['Grandes vacances', [6, 7], 2], ['Fête de la mer', [5], 1]],
   commerce: [['Grandes soldes', [0, 6], 1], ['Courses de Noël', [11], 1]],
   campus: [['Rentrée universitaire', [8], 2], ['Journées portes ouvertes', [1, 2], 1]],
   gare: [['Grands départs en vacances', [6, 7], 1], ['Retours de fêtes', [0], 1]],

@@ -43,6 +43,10 @@ const PEOPLE: Record<string, { who: Persona[]; why: string[] }> = {
     who: [['Lucie', 'mère de famille', '👩'], ['André', 'retraité', '👴'], ['Noah', 'collégien', '🧒']],
     why: ['on y va avec les enfants le mercredi.', 'ma promenade du dimanche est toute trouvée.'],
   },
+  plage: {
+    who: [['Lucie', 'mère de famille', '👩'], ['Hugo', 'étudiant', '🧑'], ['André', 'retraité', '👴']],
+    why: ['serviette, parasol, et pas de place à chercher.', 'un bain de mer après le travail, qui dit mieux ?'],
+  },
   ecole: {
     who: [['Lina', 'lycéenne', '🧑‍🎓'], ['Noah', 'collégien', '🧒'], ['Sandrine', 'professeure', '👩‍🏫']],
     why: ['plus besoin que papa me dépose.', 'je ne cours plus derrière le car scolaire.'],

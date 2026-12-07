@@ -16,7 +16,7 @@ const CITIES: Record<string, Config> = {
     population: 300_000,
     commune: 'Montpellier',
     // carte agrandie aux communes voisines : de Saint-Jean-de-Védas à Mauguio, de Jacou jusqu'à la mer à Palavas et Carnon
-    revision: 'd',
+    revision: 'e',
     // la carte agrandie compte 27 % de destinations en plus, hors de l'ancienne emprise : sans ce rattrapage,
     // la demande du centre-ville serait diluée d'autant et le début de partie bien plus lent
     demandScale: 1.37,
@@ -58,11 +58,11 @@ const CITIES: Record<string, Config> = {
       { name: 'Vendargues', lat: 43.6568, lon: 3.9687, kind: 'mairie' },
       { name: 'Aéroport Montpellier-Méditerranée', lat: 43.5795, lon: 3.965, kind: 'gare' },
       { name: 'Sud de France Arena', lat: 43.5727, lon: 3.948, kind: 'culture' },
-      // le bord de mer
-      { name: 'Palavas-les-Flots', lat: 43.5278, lon: 3.9315, kind: 'mairie' },
-      { name: 'Plage de Palavas', lat: 43.5262, lon: 3.9245, kind: 'loisirs' },
-      { name: 'Port de Carnon', lat: 43.5467, lon: 3.9796, kind: 'loisirs' },
-      { name: 'Plage de Carnon', lat: 43.5445, lon: 3.972, kind: 'loisirs' },
+      // le bord de mer : les plages attirent toute la ville, et les estivants s'ajoutent aux habitants
+      { name: 'Palavas-les-Flots', lat: 43.5278, lon: 3.9315, kind: 'mairie', visitors: 8_000 },
+      { name: 'Plage de Palavas', lat: 43.5262, lon: 3.9245, kind: 'plage', dest: 0.015 },
+      { name: 'Port de Carnon', lat: 43.5467, lon: 3.9796, kind: 'plage', dest: 0.005, visitors: 5_000 },
+      { name: 'Plage de Carnon', lat: 43.5445, lon: 3.972, kind: 'plage', dest: 0.01 },
       { name: 'Villeneuve-lès-Maguelone', lat: 43.5328, lon: 3.8627, kind: 'mairie' },
     ],
     transit: { name: 'TaM', network: /\btam\b/i },

@@ -30,7 +30,9 @@ export interface ImportOptions {
   /** étiquettes de secours quand les données ne contiennent aucun nom de quartier */
   fallbackLabels?: { name: string; x: number; y: number }[];
   /** lieux connus que les habitants demandent à relier */
-  places?: { name: string; lat: number; lon: number; kind: string }[];
+  /** `dest` : part des destinations de la ville que le lieu attire en plus de ses bâtiments (0,01 = 1 %) ;
+   *  `visitors` : estivants et visiteurs logés sur place, comptés comme habitants autour du lieu */
+  places?: { name: string; lat: number; lon: number; kind: string; dest?: number; visitors?: number }[];
   /** réseau réel à montrer en calque : son nom, et le motif qui reconnaît ses lignes de bus */
   /** `stops` : nœuds d'arrêt du réseau réel (membres de ses lignes), fournis à part des autres sources */
   /** `ref` : numéro d'une ligne quand la donnée ne le porte pas dans son champ habituel */
@@ -783,13 +785,23 @@ export function buildCity(sources: OsmElement[][], opts: ImportOptions): CityDat
     const k = PLACE_ROAD_M / bestD;
     return [best[0] + (p[0] - best[0]) * k, best[1] + (p[1] - best[1]) * k];
   };
+  let extraDest = 0;
   const places = (opts.places ?? [])
     .filter((p) => inBounds(xy(p)))
     .map((p) => {
       const [x, y] = byStreet(sea.ashore(xy(p)));
-      return { name: p.name, x: r1(x), y: r1(y), kind: p.kind };
+      return { name: p.name, x: r1(x), y: r1(y), kind: p.kind, dest: p.dest ?? 0, visitors: p.visitors ?? 0 };
     })
-    .filter((p) => inBounds([p.x, p.y]));
+    .filter((p) => inBounds([p.x, p.y]))
+    .map(({ dest: share, visitors, ...p }) => {
+      // une plage n'a pas de bâtiments : son attrait et ses estivants s'ajoutent à la case où elle se trouve
+      const cell = Math.floor((p.y - bounds.minY) / CELL) * cols + Math.floor((p.x - bounds.minX) / CELL);
+      dest[cell] += share;
+      extraDest += share;
+      pop[cell] += Math.round(visitors);
+      return p;
+    });
+  if (extraDest > 0) for (let i = 0; i < dest.length; i++) dest[i] /= 1 + extraDest;
   // lycées et collèges : un seul repère par établissement (les annexes et sections voisines sont fondues), lycées d'abord
   const schools = rawSchools
     .map((s) => ({ ...s, name: schoolName(s.name) }))

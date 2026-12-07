@@ -59,7 +59,7 @@ export const STORIES: Story[] = [
     steps: [
       { kinds: ['hopital'], kind: 'link', text: 'Karim commence {à place} le mois prochain. Il habite {home} et n’a pas de voiture.' },
       { kinds: ['hopital'], kind: 'time', same: true, text: 'Les gardes commencent tôt. Karim aimerait rejoindre {le place} en {min} minutes depuis {home}.' },
-      { kinds: ['loisirs', 'culture'], kind: 'link', text: 'Jour de repos : Karim voudrait aller souffler {à place} depuis {home}.' },
+      { kinds: ['loisirs', 'culture', 'plage'], kind: 'link', text: 'Jour de repos : Karim voudrait aller souffler {à place} depuis {home}.' },
     ],
     outro: 'Karim dort une demi-heure de plus chaque matin. Tout le service vous dit merci.',
   },
@@ -75,7 +75,7 @@ export const STORIES: Story[] = [
   {
     key: 'famille', who: 'Léa et Tom', role: 'jeunes parents', avatar: '👨‍👩‍👧',
     steps: [
-      { kinds: ['loisirs'], kind: 'link', text: 'Léa et Tom viennent d’avoir une petite fille. Ils rêvent de promenades {à place} depuis {home}, poussette comprise.' },
+      { kinds: ['loisirs', 'plage'], kind: 'link', text: 'Léa et Tom viennent d’avoir une petite fille. Ils rêvent de promenades {à place} depuis {home}, poussette comprise.' },
       { kinds: ['hopital'], kind: 'link', text: 'Visite chez le pédiatre {à place}. Depuis {home}, ils préfèrent éviter la voiture et ses bouchons.' },
       { kinds: ['commerce', 'culture', 'centre'], kind: 'time', text: 'Sortie du dimanche {à place} : en {min} minutes depuis {home}, la petite n’aura pas le temps de s’impatienter.' },
     ],

@@ -270,6 +270,18 @@ describe('bord de mer et lignes de bus sans numéro', () => {
     expect(hall.x).toBeCloseTo(-200, 0);
   });
 
+  it('donne à une plage son attrait et ses estivants, faute de bâtiments', () => {
+    const plain = buildCity([elements], { ...OPTS, places: [{ name: 'La Plage', ...at(-600, 600), kind: 'plage' }] });
+    const c = buildCity([elements], { ...OPTS, places: [{ name: 'La Plage', ...at(-600, 600), kind: 'plage', dest: 0.25, visitors: 2_000 }] });
+    const beach = c.places![0];
+    expect(beach).toEqual({ name: 'La Plage', x: beach.x, y: beach.y, kind: 'plage' });
+    const g = c.grid;
+    const cell = Math.floor((beach.y - g.originY) / g.cell) * g.cols + Math.floor((beach.x - g.originX) / g.cell);
+    expect(g.pop[cell] - plain.grid.pop[cell]).toBe(2_000);
+    expect(g.dest[cell] - plain.grid.dest[cell] / 1.25).toBeCloseTo(0.2, 6);
+    expect(sum(g.dest)).toBeCloseTo(1, 9);
+  });
+
   it('une ville sans trait de côte n’a pas de mer', () => {
     expect(buildCity([[road]], opts).water).toEqual([]);
   });

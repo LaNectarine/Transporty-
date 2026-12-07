@@ -43,7 +43,7 @@ const SKY = {
 };
 
 const PLACE_ICON: Record<string, string> = {
-  gare: '🚉', centre: '⭐', hopital: '🏥', campus: '🎓', stade: '🏟️', commerce: '🛍️', loisirs: '🌳', culture: '🎭', mairie: '🏛️', ecole: '🏫',
+  gare: '🚉', centre: '⭐', hopital: '🏥', campus: '🎓', stade: '🏟️', commerce: '🛍️', loisirs: '🌳', plage: '🏖️', culture: '🎭', mairie: '🏛️', ecole: '🏫',
 };
 function placeIcon(p: { name: string; kind: string }): string {
   if (/maritime|port\b/i.test(p.name) && p.kind === 'gare') return '⛴️';
