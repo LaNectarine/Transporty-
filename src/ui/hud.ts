@@ -83,7 +83,7 @@ export function createHud(parent: HTMLElement, game: Game): { refresh(): void; f
     co2.classList.toggle('hidden', saved <= 0 && !s.co2);
     co2Month.textContent = `🌿 ${tonnes(saved)} de CO₂`;
     co2Total.textContent = s.co2 ? ` · ${tonnes(s.co2)} en tout` : '';
-    co2.title = `Une partie de vos voyageurs auraient pris la voiture : chaque trajet en transport en commun épargne du CO₂. Ce mois-ci : ${tonnes(saved)} ; depuis le début : ${tonnes(s.co2 ?? 0)}.`;
+    co2.title = `Un voyageur sur trois aurait pris la voiture. Par kilomètre, un tram ou un métro épargne environ 150 g de CO₂ par voyageur, un bus 40 g (facteurs ADEME). Ce mois-ci : ${tonnes(saved)} ; depuis le début : ${tonnes(s.co2 ?? 0)}.`;
     served.value.textContent = percent(game.stats.servedShare);
     const pop = game.city.grid.pop.reduce((a, b) => a + b, 0);
     const gained = pop - game.baseCity.grid.pop.reduce((a, b) => a + b, 0);
