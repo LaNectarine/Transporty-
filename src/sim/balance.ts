@@ -70,7 +70,8 @@ export interface Balance {
    */
   /** La journée d'une ligne : part des voyageurs et part des places offertes à chaque moment. */
   periods: Record<'peak' | 'day' | 'off', { capacity: number; demand: number }>;
-  parking: { cost: number; upkeep: number; pop: number; edgeM: number; linkM: number; gapM: number; max: number };
+  /** `pop` : places d'un parking (plafond) ; il attire `base` automobilistes venus de plus loin, plus `share` des habitants à moins de `catchM` */
+  parking: { cost: number; upkeep: number; pop: number; base: number; share: number; catchM: number; edgeM: number; linkM: number; gapM: number; max: number };
   /** améliorations de ligne : effets (multiplicateurs) et prix */
   upgrades: {
     /** voie rapide : prix [fixe, par km] selon le mode */
@@ -168,7 +169,7 @@ export const BALANCE: Balance = {
     day: { capacity: 0.45, demand: 0.45 },
     off: { capacity: 0.2, demand: 0.15 },
   },
-  parking: { cost: 120_000, upkeep: 1_500, pop: 6_000, edgeM: 1500, linkM: 300, gapM: 1200, max: 6 },
+  parking: { cost: 120_000, upkeep: 1_500, pop: 6_000, base: 1_000, share: 0.2, catchM: 2500, edgeM: 1500, linkM: 300, gapM: 1200, max: 6 },
   upgrades: {
     lane: { speed: 1.25, demand: 1.08, cost: { bus: [30_000, 6_000], boat: [60_000, 4_000], tram: [90_000, 18_000], metro: [250_000, 40_000], rer: [250_000, 25_000] } },
     long: { capacity: 1.4, upkeep: 1.15, cost: 0.4 },

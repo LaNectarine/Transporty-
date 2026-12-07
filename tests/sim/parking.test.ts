@@ -4,6 +4,7 @@ import { achievementsFor } from '../../src/sim/achievements';
 import { BALANCE } from '../../src/sim/balance';
 import { monthlyBalance } from '../../src/sim/economy';
 import { Game } from '../../src/sim/game';
+import { parkingDrivers } from '../../src/sim/parking';
 import { computeStats } from '../../src/sim/ridership';
 import { loadGame, saveGame } from '../../src/sim/save';
 import type { Line } from '../../src/sim/types';
@@ -43,6 +44,19 @@ describe('parkings relais', () => {
     expect(plain.parkingPop).toBe(0);
     expect(fed.parkingPop).toBe(P.pop);
     expect(fed.demand).toBeGreaterThan(plain.demand);
+  });
+
+  it('attire d’autant plus d’automobilistes que les alentours sont peuplés, dans la limite de ses places', () => {
+    const c = city();
+    expect(parkingDrivers(c, stop(0))).toBe(P.pop);
+    c.grid.pop.fill(0);
+    expect(parkingDrivers(c, stop(0))).toBe(P.base);
+    // 5 000 habitants à 500 m, 5 000 autres hors de portée
+    c.grid.pop[12 * 25 + 2] = 5_000;
+    c.grid.pop[12 * 25 + 20] = 5_000;
+    expect(parkingDrivers(c, stop(0))).toBe(P.base + 5_000 * P.share);
+    const fed = computeStats(c, [line(1)], false, null, [stop(0)]).perLine.get(1)!;
+    expect(fed.parkingPop).toBe(P.base + 5_000 * P.share);
   });
 
   it('loin de tout arrêt, il ne sert à rien mais coûte quand même', () => {
