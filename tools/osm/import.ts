@@ -233,6 +233,8 @@ const CELL = 250;
 /** En deçà de cette longueur de voies, la ville est considérée sans chemin de fer. */
 /** distance maximale (m) entre le repère d'un lieu et la rue la plus proche */
 const PLACE_ROAD_M = 25;
+/** au-delà, un lieu-dit ne se range plus sous le nom de la commune voisine */
+const TOWN_REACH_M = 2500;
 /** au-delà, on ne déplace pas le lieu : il n'y a pas de rue à lui donner */
 const PLACE_SNAP_M = 600;
 const MIN_RAIL_M = 1000;
@@ -540,6 +542,8 @@ export function buildCity(sources: OsmElement[][], opts: ImportOptions): CityDat
   const parks: Pt[][] = [];
   const communeParts: Pt[][] = [];
   const rawLabels: { name: string; x: number; y: number; rank: number }[] = [];
+  /** communes voisines dont OSM donne la population, avec la surface de logements qui en dépend */
+  const towns: { name: string; x: number; y: number; pop: number; floor: number }[] = [];
   const rawBuildings: { poly: Pt[]; tags: Record<string, string> }[] = [];
   const tramTracks: Pt[][] = [];
   const coast: Pt[][] = [];
@@ -579,8 +583,10 @@ export function buildCity(sources: OsmElement[][], opts: ImportOptions): CityDat
     if (e.type === 'node') {
       if (t.place && t.name && e.lat !== undefined && e.lon !== undefined) {
         const [x, y] = xy({ lat: e.lat, lon: e.lon });
+        const townPop = t.place === 'town' || t.place === 'village' ? parseInt(t.population ?? '', 10) : NaN;
+        if (townPop > 0) towns.push({ name: t.name, x, y, pop: townPop, floor: 0 });
         if (inBounds([x, y])) {
-          const rank = t.place === 'suburb' ? 0 : t.place === 'quarter' ? 1 : 2;
+          const rank = t.place === 'suburb' ? 0 : t.place === 'quarter' || t.place === 'town' || t.place === 'village' ? 1 : 2;
           rawLabels.push({ name: t.name, x: r1(x), y: r1(y), rank });
         }
       }
@@ -653,6 +659,17 @@ export function buildCity(sources: OsmElement[][], opts: ImportOptions): CityDat
   const cols = Math.ceil((bounds.maxX - bounds.minX) / CELL);
   const rows = Math.ceil((bounds.maxY - bounds.minY) / CELL);
   const homes = new Array<number>(cols * rows).fill(0);
+  /** commune voisine (la plus proche) dont dépendent les logements de chaque case hors de la commune */
+  const townOf = new Array<number>(cols * rows).fill(-1);
+  const nearestTown = (c: Pt) => {
+    let best = -1;
+    let bestD = Infinity;
+    towns.forEach((t, k) => {
+      const d = Math.hypot(t.x - c[0], t.y - c[1]);
+      if (d < bestD) [best, bestD] = [k, d];
+    });
+    return best;
+  };
   const homesInCommune = new Array<number>(cols * rows).fill(0);
   const dest = new Array<number>(cols * rows).fill(0);
   const buildings: { poly: Pt[]; h: number }[] = [];
@@ -667,10 +684,15 @@ export function buildCity(sources: OsmElement[][], opts: ImportOptions): CityDat
     buildings.push({ poly, h });
     const floor = footprint * Math.max(1, Math.round(h / 3));
     const cell = Math.floor((c[1] - bounds.minY) / CELL) * cols + Math.floor((c[0] - bounds.minX) / CELL);
-    (inCommune(c) ? homesInCommune : homes)[cell] += floor * kind.homes;
+    if (inCommune(c)) homesInCommune[cell] += floor * kind.homes;
+    else {
+      homes[cell] += floor * kind.homes;
+      if (townOf[cell] < 0) townOf[cell] = nearestTown(c);
+      if (townOf[cell] >= 0) towns[townOf[cell]].floor += floor * kind.homes;
+    }
     dest[cell] += floor * kind.dest;
   }
-  // la commune totalise `population` ; les communes voisines reçoivent la même densité par m² de logement
+  // la commune totalise `population` ; les communes voisines reçoivent au plus la même densité par m² de logement
   const communeFloor = homesInCommune.reduce((s, v) => s + v, 0);
   const rate = communeFloor > 0 ? opts.population / communeFloor : 0;
   const pop = homesInCommune.map((v) => Math.round(v * rate));
@@ -679,7 +701,9 @@ export function buildCity(sources: OsmElement[][], opts: ImportOptions): CityDat
     pop.forEach((v, i) => v > pop[biggest] && (biggest = i));
     pop[biggest] += opts.population - pop.reduce((s, v) => s + v, 0);
   }
-  homes.forEach((v, i) => (pop[i] += Math.round(v * rate)));
+  // une commune voisine dont on connaît la population ne la dépasse pas : ses hangars ne logent personne
+  const townRate = towns.map((t) => (t.floor > 0 ? Math.min(rate, t.pop / t.floor) : rate));
+  homes.forEach((v, i) => (pop[i] += Math.round(v * (townOf[i] >= 0 ? townRate[townOf[i]] : rate))));
   const destTotal = dest.reduce((s, v) => s + v, 0);
   if (destTotal > 0) for (let i = 0; i < dest.length; i++) dest[i] /= destTotal;
 
@@ -706,10 +730,13 @@ export function buildCity(sources: OsmElement[][], opts: ImportOptions): CityDat
   }
 
   // Étiquettes : les plus importantes d'abord, sans doublon de nom ni voisin à moins de 450 m.
-  const labels: { name: string; x: number; y: number }[] = [];
+  const labels: { name: string; x: number; y: number; in?: string }[] = [];
   for (const l of [...rawLabels].sort((a, b) => a.rank - b.rank)) {
     if (labels.some((k) => k.name === l.name || Math.hypot(k.x - l.x, k.y - l.y) < 450)) continue;
-    labels.push({ name: l.name, x: l.x, y: l.y });
+    // un lieu-dit d'une commune voisine se range sous le nom de sa commune
+    const town = commune.length && !inCommune([l.x, l.y]) ? towns[nearestTown([l.x, l.y])] : undefined;
+    const within = town && town.name !== l.name && Math.hypot(town.x - l.x, town.y - l.y) < TOWN_REACH_M;
+    labels.push({ name: l.name, x: l.x, y: l.y, ...(within ? { in: town.name } : {}) });
   }
 
   // Réseau réel : les lignes connues, tram d'abord ; à défaut, les seuls rails du tram.

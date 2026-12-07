@@ -131,6 +131,25 @@ describe('import OpenStreetMap', () => {
     expect(g.dest[cell(700, 100)]).toBeGreaterThan(0.5);
   });
 
+  it('plafonne une commune voisine à sa population connue, et range ses lieux-dits sous son nom', () => {
+    const node = (id: number, dy: number, dx: number, tags: Record<string, string>): OsmElement => ({ type: 'node', id, ...at(dy, dx), tags });
+    const suburb = [
+      // un grand hangar et des maisons hors de la commune, autour du village de Voisin
+      closed({ building: 'yes' }, square(700, 600, 40)),
+      closed({ building: 'house' }, square(700, 400, 10)),
+      node(3, 300, 700, { place: 'village', name: 'Voisin', population: '300' }),
+      node(4, 900, 700, { place: 'neighbourhood', name: 'Le Mas' }),
+    ];
+    const free = buildCity([[...elements, ...suburb.slice(0, 2)]], OPTS);
+    const capped = buildCity([[...elements, ...suburb]], OPTS);
+    const outside = (c: typeof city) => sum(c.grid.pop) - 10_000;
+    expect(outside(free)).toBeGreaterThan(1_000);
+    expect(Math.abs(outside(capped) - 300)).toBeLessThanOrEqual(2);
+    expect(capped.labels.find((l) => l.name === 'Le Mas')?.in).toBe('Voisin');
+    expect(capped.labels.find((l) => l.name === 'Voisin')?.in).toBeUndefined();
+    expect(capped.labels.find((l) => l.name === 'Les Tests')?.in).toBeUndefined();
+  });
+
   it('reprend les noms de quartier', () => {
     expect(city.labels).toEqual([{ name: 'Les Tests', x: expect.closeTo(150, 0), y: expect.closeTo(250, 0) }]);
   });

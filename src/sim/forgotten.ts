@@ -22,6 +22,11 @@ function districtOfCells(city: CityData): Int32Array {
   let owner = cellDistricts.get(g);
   if (owner) return owner;
   owner = new Int32Array(g.cols * g.rows).fill(-1);
+  // un lieu-dit compte pour sa commune, quand elle a son étiquette
+  const parent = city.labels.map((l, k) => {
+    const town = l.in === undefined ? -1 : city.labels.findIndex((t) => t.name === l.in && t.in === undefined);
+    return town < 0 ? k : town;
+  });
   for (let i = 0; i < owner.length; i++) {
     const cx = g.originX + ((i % g.cols) + 0.5) * g.cell;
     const cy = g.originY + (Math.floor(i / g.cols) + 0.5) * g.cell;
@@ -30,7 +35,7 @@ function districtOfCells(city: CityData): Int32Array {
       const d = Math.hypot(l.x - cx, l.y - cy);
       if (d < best) {
         best = d;
-        owner![i] = k;
+        owner![i] = parent[k];
       }
     });
   }

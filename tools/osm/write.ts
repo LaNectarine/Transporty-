@@ -16,7 +16,7 @@ const CITIES: Record<string, Config> = {
     population: 300_000,
     commune: 'Montpellier',
     // carte agrandie aux communes voisines : de Saint-Jean-de-Védas à Mauguio, de Jacou jusqu'à la mer à Palavas et Carnon
-    revision: 'c',
+    revision: 'd',
     // la carte agrandie compte 27 % de destinations en plus, hors de l'ancienne emprise : sans ce rattrapage,
     // la demande du centre-ville serait diluée d'autant et le début de partie bien plus lent
     demandScale: 1.37,
@@ -80,7 +80,7 @@ const CITIES: Record<string, Config> = {
     population: 94_000,
     commune: 'Nouméa',
     // carte agrandie vers le nord, jusqu'à Dumbéa et Nakutakoin
-    revision: 'b',
+    revision: 'c',
     // des habitants bien plus clairsemés qu'à Montpellier, sur une carte plus étendue
     demandScale: 3,
     places: [
