@@ -1,6 +1,7 @@
 import { achievementsFor } from '../sim/achievements';
 import { BALANCE } from '../sim/balance';
 import { duel } from '../sim/duel';
+import { forgottenDistricts } from '../sim/forgotten';
 import type { Game } from '../sim/game';
 import { STORIES } from '../sim/stories';
 import { cityModes, type Mode } from '../sim/types';
@@ -16,7 +17,7 @@ const MODE_WORD: Record<Mode, string> = { bus: 'Bus', boat: 'Navette', tram: 'Tr
 export function createJournal(
   parent: HTMLElement,
   game: Game,
-  opts: { openBook(): void; openDuel?(): void },
+  opts: { openBook(): void; openDuel?(): void; showDistrict?(d: { x: number; y: number }): void },
 ): { quests: HTMLElement } {
   const box = el('div', 'journal panel');
   const tabs = el('div', 'tabs');
@@ -76,9 +77,11 @@ export function createJournal(
     if (active === 0 && !empty.isConnected) quests.appendChild(empty);
     else if (active > 0) empty.remove();
     if (tab !== 'progress') return;
+    const forgotten = forgottenDistricts(game.city, s.lines);
     const riders = Math.round(game.stats.totalRiders / 1000);
     const k = [riders, s.unlocked.length, Math.round(game.stats.servedShare * 200), s.free.offered, s.free.on, s.free.months, s.free.done,
-      s.duel.length, s.achievements.length, s.requests.done, s.requests.stories?.length, s.requests.timed, s.growth ? game.city.grid.pop.reduce((a, b) => a + b, 0) : 0].join('|');
+      s.duel.length, s.achievements.length, s.requests.done, s.requests.stories?.length, s.requests.timed, s.growth ? game.city.grid.pop.reduce((a, b) => a + b, 0) : 0,
+      ...forgotten.map((d) => `${d.name}:${d.unserved}`)].join('|');
     if (k === key) return;
     key = k;
     progress.replaceChildren();
@@ -98,6 +101,13 @@ export function createJournal(
     else if (f.on) goal('Gratuité : mois sans déficit', `${f.months} / ${BALANCE.free.monthsToWin}`, f.months / BALANCE.free.monthsToWin, { 'data-goal': 'free' });
     else if (f.offered) goal('Gratuité', 'Prête : bouton en haut', 1, { 'data-goal': 'free' });
     else goal('Vers la gratuité', `modes + ${percent(BALANCE.free.unlockShare)} desservis`, Math.min(s.unlocked.length / modes.length, 1) * 0.5 + Math.min(share / BALANCE.free.unlockShare, 1) * 0.5, { 'data-goal': 'free' });
+
+    // les quartiers où le plus d'habitants attendent encore un arrêt : un clic y emmène la caméra
+    progress.appendChild(el('span', 'label', 'Quartiers oubliés'));
+    if (forgotten.length === 0) progress.appendChild(el('p', 'empty', s.lines.length ? 'Aucun : chaque quartier a ses arrêts.' : 'Tracez une première ligne pour voir qui reste à l’écart.'));
+    for (const d of forgotten) {
+      goal(d.name, `${kilo(d.unserved)} hab. sans arrêt`, 1 - d.unserved / d.pop, { 'data-goal': 'district', title: `${int(d.pop)} habitants, dont ${int(d.unserved)} sans arrêt à portée. Cliquez pour y aller.` }, () => opts.showDistrict?.(d));
+    }
 
     progress.appendChild(el('span', 'label', 'Palmarès'));
     const earned = s.achievements.filter((id) => book.some((a) => a.id === id)).length;

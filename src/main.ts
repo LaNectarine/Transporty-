@@ -254,6 +254,10 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
   side.appendChild(ui.querySelector('.line-list')!);
   const journal = createJournal(side, game, {
     openBook: () => ui.querySelector<HTMLElement>('#hud-book')?.click(),
+    showDistrict: (d) => {
+      nav?.close();
+      view.rig.frame([[d.x - 700, d.y - 700], [d.x + 700, d.y + 700]]);
+    },
     openDuel: city.transit?.length ? () => ui.querySelector<HTMLElement>('#hud-duel')?.click() : undefined,
   });
   createRequestsPanel(journal.quests, game, {
