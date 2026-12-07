@@ -4,6 +4,7 @@ import { groundPoint } from '../render/picking';
 import type { View } from '../render/scene';
 import { BALANCE } from '../sim/balance';
 import type { Game, ParkingSpot } from '../sim/game';
+import { parkingDrivers } from '../sim/parking';
 import { euros, int } from './dom';
 
 export interface ParkingTool {
@@ -143,8 +144,8 @@ export function createParkingTool(
         dear
           ? `Parking relais : ${euros(BALANCE.parking.cost)} — budget insuffisant`
           : linked
-            ? `Ouvrir un parking relais ici : ${euros(BALANCE.parking.cost)} · un arrêt est à deux pas`
-            : `Ouvrir un parking relais ici : ${euros(BALANCE.parking.cost)} · aucun arrêt à moins de ${BALANCE.parking.linkM} m pour l’instant`,
+            ? `Ouvrir un parking relais ici : ${euros(BALANCE.parking.cost)} · ${int(parkingDrivers(game.city, spot.stop))} automobilistes · un arrêt est à deux pas`
+            : `Ouvrir un parking relais ici : ${euros(BALANCE.parking.cost)} · ${int(parkingDrivers(game.city, spot.stop))} automobilistes · aucun arrêt à moins de ${BALANCE.parking.linkM} m pour l’instant`,
         dear || !linked,
       );
     } else {
@@ -183,7 +184,7 @@ export function createParkingTool(
     draw();
     ui.toast(
       parkingLinked(game, spot.stop)
-        ? `🅿️ Parking relais ouvert : jusqu’à ${int(BALANCE.parking.pop)} automobilistes peuvent y laisser leur voiture.`
+        ? `🅿️ Parking relais ouvert : ${int(parkingDrivers(game.city, spot.stop))} automobilistes des alentours peuvent y laisser leur voiture.`
         : `🅿️ Parking relais ouvert. Amenez-y un arrêt (à moins de ${BALANCE.parking.linkM} m) pour qu’il serve.`,
     );
     help();

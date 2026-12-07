@@ -1,3 +1,4 @@
+import { parkingDrivers } from './parking';
 import type { CityData } from '../city/types';
 import { BALANCE } from './balance';
 import { lineCells } from './coverage';
@@ -55,7 +56,9 @@ export function computeStats(
   for (const park of parkings) {
     const linked = lines.map((l) => l.stops.some((s) => Math.hypot(s.x - park.x, s.y - park.y) <= BALANCE.parking.linkM));
     const total = linked.reduce((sum, on, i) => sum + (on ? appeal[i] : 0), 0);
-    if (total > 0) linked.forEach((on, i) => on && (parked[i] += (BALANCE.parking.pop * appeal[i]) / total));
+    if (total <= 0) continue;
+    const drivers = parkingDrivers(city, park);
+    linked.forEach((on, i) => on && (parked[i] += (drivers * appeal[i]) / total));
   }
 
   const pop = lines.map((_, i) => {
