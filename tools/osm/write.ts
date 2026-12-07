@@ -12,8 +12,11 @@ const CITIES: Record<string, Config> = {
     id: 'montpellier',
     name: 'Montpellier',
     origin: { lat: 43.6086, lon: 3.8797 }, // place de la Comédie
-    bbox: { south: 43.565, west: 3.8, north: 43.655, east: 3.95 },
+    bbox: { south: 43.55, west: 3.775, north: 43.675, east: 4.03 },
     population: 300_000,
+    commune: 'Montpellier',
+    // carte agrandie aux communes voisines : de Saint-Jean-de-Védas à Mauguio, de Lattes et Pérols à Jacou
+    revision: 'b',
     // positions relevées à la main, à une centaine de mètres près
     places: [
       { name: 'Gare Saint-Roch', lat: 43.6047, lon: 3.8807, kind: 'gare' },
@@ -40,6 +43,18 @@ const CITIES: Record<string, Config> = {
       { name: 'Jardin des Plantes', lat: 43.6148, lon: 3.8738, kind: 'loisirs' },
       { name: 'Les Arceaux', lat: 43.6099, lon: 3.8625, kind: 'loisirs' },
       { name: 'Mosson', lat: 43.6161, lon: 3.8196, kind: 'commerce' },
+      // communes voisines, placées d'après leur repère OpenStreetMap
+      { name: 'Castelnau-le-Lez', lat: 43.6393, lon: 3.9133, kind: 'mairie' },
+      { name: 'Lattes', lat: 43.5654, lon: 3.9017, kind: 'mairie' },
+      { name: 'Pérols', lat: 43.5586, lon: 3.9502, kind: 'mairie' },
+      { name: 'Mauguio', lat: 43.6155, lon: 4.0098, kind: 'mairie' },
+      { name: 'Saint-Jean-de-Védas', lat: 43.5752, lon: 3.8264, kind: 'mairie' },
+      { name: 'Juvignac', lat: 43.6141, lon: 3.8102, kind: 'mairie' },
+      { name: 'Le Crès', lat: 43.6501, lon: 3.9369, kind: 'mairie' },
+      { name: 'Jacou', lat: 43.6612, lon: 3.9108, kind: 'mairie' },
+      { name: 'Vendargues', lat: 43.6568, lon: 3.9687, kind: 'mairie' },
+      { name: 'Aéroport Montpellier-Méditerranée', lat: 43.5795, lon: 3.965, kind: 'gare' },
+      { name: 'Sud de France Arena', lat: 43.5727, lon: 3.948, kind: 'culture' },
     ],
     transit: { name: 'TaM', network: /\btam\b/i },
     offMap: {
