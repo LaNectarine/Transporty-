@@ -14,6 +14,7 @@ const WHO: Record<string, string> = {
   hopital: 'Les soignants',
   stade: 'Les supporters',
   loisirs: 'Les familles',
+  plage: 'Les baigneurs',
   commerce: 'Les commerçants',
   culture: 'Les spectateurs',
   mairie: 'Les agents de la mairie',
