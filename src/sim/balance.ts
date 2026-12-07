@@ -160,7 +160,11 @@ export const BALANCE: Balance = {
   milestones: [0.25, 0.5, 0.75],
   growthRise: 2,
   voiceEveryMonths: 3,
-  co2: { carShare: 0.5, tripShare: 0.4, savedPerKm: { bus: 60, boat: 40, tram: 115, metro: 115, rer: 112 } },
+  // Un voyageur sur trois aurait pris la voiture (les autres marchaient, pédalaient ou ne se déplaçaient pas).
+  // Grammes de CO₂ épargnés par voyageur et par km, d'après les facteurs de l'ADEME : une voiture thermique émet
+  // environ 218 g/km, soit 155 g par personne à 1,4 occupant ; un bus 113 g, un tram ou un métro 4 g, un train
+  // de banlieue 10 g. Une navette à moteur diesel fait à peine mieux que la voiture.
+  co2: { carShare: 0.35, tripShare: 0.4, savedPerKm: { bus: 42, boat: 15, tram: 151, metro: 151, rer: 145 } },
   duel: { stopGapM: { bus: 350, boat: 2000, tram: 500, metro: 800, rer: 2000 }, districtRadiusM: 400, bonus: 50000 },
   // La journée d'une ligne : chaque moment a sa part des voyageurs et sa part des places offertes.
   // Les heures de pointe concentrent la demande plus que les places : c'est là qu'une ligne sature d'abord.
