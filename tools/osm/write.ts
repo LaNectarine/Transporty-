@@ -17,6 +17,9 @@ const CITIES: Record<string, Config> = {
     commune: 'Montpellier',
     // carte agrandie aux communes voisines : de Saint-Jean-de-Védas à Mauguio, de Jacou jusqu'à la mer à Palavas et Carnon
     revision: 'c',
+    // la carte agrandie compte 27 % de destinations en plus, hors de l'ancienne emprise : sans ce rattrapage,
+    // la demande du centre-ville serait diluée d'autant et le début de partie bien plus lent
+    demandScale: 1.37,
     // positions relevées à la main, à une centaine de mètres près
     places: [
       { name: 'Gare Saint-Roch', lat: 43.6047, lon: 3.8807, kind: 'gare' },
