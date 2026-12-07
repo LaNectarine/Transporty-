@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import type { Pt } from '../city/types';
 import { groundPoint } from '../render/picking';
 import type { View } from '../render/scene';
@@ -19,7 +20,7 @@ const WHY: Record<Exclude<ParkingSpot, { ok: true }>['reason'], string> = {
   locked: 'Les parkings relais arrivent avec votre deuxième mode de transport.',
   full: `La ville compte déjà ${BALANCE.parking.max} parkings relais : fermez-en un pour en ouvrir un autre.`,
   road: 'Posez le parking plus près d’une rue.',
-  edge: `Un parking relais se pose à l’entrée de la ville : à moins de ${(BALANCE.parking.edgeM / 1000).toFixed(1).replace('.', ',')} km du bord de la carte.`,
+  edge: `Un parking relais se pose dans la bande verte, à l’entrée de la ville : à moins de ${(BALANCE.parking.edgeM / 1000).toFixed(1).replace('.', ',')} km du bord de la carte.`,
   near: 'Trop près d’un autre parking relais.',
 };
 
@@ -41,14 +42,55 @@ export function createParkingTool(
   let on = false;
   let ghost: { x: number; y: number; ok: boolean } | null = null;
 
+  // les zones où un parking peut s'ouvrir : une bande verte le long du bord de la carte,
+  // moins un disque rouge autour de chaque parking déjà ouvert
+  const zones = new THREE.Group();
+  zones.visible = false;
+  view.scene.add(zones);
+  {
+    const b = game.city.bounds;
+    const m = BALANCE.parking.edgeM;
+    const band = new THREE.Shape([
+      new THREE.Vector2(b.minX, b.minY), new THREE.Vector2(b.maxX, b.minY), new THREE.Vector2(b.maxX, b.maxY), new THREE.Vector2(b.minX, b.maxY),
+    ]);
+    band.holes.push(new THREE.Path([
+      new THREE.Vector2(b.minX + m, b.minY + m), new THREE.Vector2(b.minX + m, b.maxY - m), new THREE.Vector2(b.maxX - m, b.maxY - m), new THREE.Vector2(b.maxX - m, b.minY + m),
+    ]));
+    const mesh = new THREE.Mesh(
+      new THREE.ShapeGeometry(band),
+      new THREE.MeshBasicMaterial({ color: 0x56be96, transparent: true, opacity: 0.32, depthWrite: false }),
+    );
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.y = 0.9;
+    mesh.renderOrder = 5;
+    zones.add(mesh);
+  }
+  const taken = new THREE.Group();
+  zones.add(taken);
+  const takenMaterial = new THREE.MeshBasicMaterial({ color: 0xd9634c, transparent: true, opacity: 0.28, depthWrite: false });
+  const drawZones = () => {
+    for (const child of [...taken.children]) {
+      (child as THREE.Mesh).geometry.dispose();
+      taken.remove(child);
+    }
+    for (const k of game.state.parkings ?? []) {
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(BALANCE.parking.gapM, 48), takenMaterial);
+      disc.rotation.x = -Math.PI / 2;
+      disc.position.set(k.x, 1, -k.y);
+      disc.renderOrder = 6;
+      taken.add(disc);
+    }
+  };
+
   const draw = () => {
+    if (on) drawZones();
     const pins = (game.state.parkings ?? []).map((p) => ({ x: p.x, y: p.y, state: parkingLinked(game, p) ? 'on' : 'idle' } as const));
     view.setParkings(ghost ? [...pins, { x: ghost.x, y: ghost.y, state: ghost.ok ? 'ghost' : 'bad' } as const] : pins);
   };
 
   const help = () =>
     ui.hint(
-      `Parking relais — cliquez à l’entrée de la ville, près d’un arrêt (${euros(BALANCE.parking.cost)}, ` +
+      `Parking relais — cliquez dans la bande verte, au bord de la carte, près d’un arrêt (${euros(BALANCE.parking.cost)}, ` +
         `${euros(BALANCE.parking.upkeep)}/mois) · cliquez sur un parking pour le fermer · Échap pour terminer`,
     );
 
@@ -72,6 +114,7 @@ export function createParkingTool(
   const stop = () => {
     if (!on) return;
     on = false;
+    zones.visible = false;
     pending = null;
     ghost = null;
     view.canvas.style.cursor = '';
@@ -160,6 +203,11 @@ export function createParkingTool(
       if (on) return stop();
       if (!game.parkingsUnlocked()) return;
       on = true;
+      zones.visible = true;
+      drawZones();
+      // on recule pour voir toute la bande où un parking peut s'ouvrir
+      const b = game.city.bounds;
+      view.rig.frame([[b.minX, b.minY], [b.maxX, b.maxY]]);
       view.canvas.style.cursor = 'crosshair';
       help();
       ui.onStateChange();
