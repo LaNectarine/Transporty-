@@ -54,6 +54,12 @@ const SNAP_HELP: Record<Mode, string> = {
   metro: 'Posez la station dans la ville : elle s’aimante sur les lieux importants.',
   rer: 'Le RER suit les voies ferrées existantes : posez la gare plus près des voies.',
 };
+/** « +1 240 habitants desservis », ou rien quand l'arrêt ne change pas la desserte. */
+function servedNote(change: number): string {
+  if (change === 0) return ' · aucun habitant desservi en plus';
+  return ` · ${change > 0 ? '+' : '−'}${int(Math.abs(change))} habitants desservis`;
+}
+
 const REASONS: Record<Exclude<ActionResult, { ok: true }>['reason'], string> = {
   funds: 'Budget insuffisant pour le moment.',
   locked: "Ce mode n'est pas encore débloqué.",
@@ -189,7 +195,10 @@ export function createBuildTool(view: View, game: Game, lines: LinesView, ui: Bu
         const i = stopAt(e);
         const preview = i === null ? null : game.removePreview(line.id, i);
         lines.setDraft(mode, [], preview?.path ?? null, i === null ? null : line.stops[i]);
-        if (preview) ui.hint(`Retirer cet arrêt : ${euros(preview.refund)} récupérés · cliquez pour valider · Échap pour terminer`);
+        if (preview) {
+          const lost = game.servedChange(line.id, preview.stops);
+          ui.hint(`Retirer cet arrêt : ${euros(preview.refund)} récupérés${lost === 0 ? ' · aucun habitant perdu' : servedNote(lost)} · cliquez pour valider · Échap pour terminer`);
+        }
         else if (i !== null) ui.hint('Une ligne garde au moins deux arrêts.', true);
         else instructions();
         return;
@@ -199,7 +208,7 @@ export function createBuildTool(view: View, game: Game, lines: LinesView, ui: Bu
       lines.setDraft(mode, [], preview?.path ?? null, hover);
       if (preview) {
         const tooDear = preview.cost > game.state.money;
-        ui.hint(`Ajouter un arrêt ici : ${euros(preview.cost)}${tooDear ? ' — budget insuffisant' : ' · cliquez pour valider'} · Échap pour terminer`, tooDear);
+        ui.hint(`Ajouter un arrêt ici : ${euros(preview.cost)}${servedNote(game.servedChange(line.id, preview.stops))}${tooDear ? ' — budget insuffisant' : ' · cliquez pour valider'} · Échap pour terminer`, tooDear);
       } else instructions();
       return;
     }
@@ -219,6 +228,7 @@ export function createBuildTool(view: View, game: Game, lines: LinesView, ui: Bu
         const tooDear = preview.cost > game.state.money;
         ui.hint(
           (preview.cost > 0 ? `Déplacer ici : ${euros(preview.cost)} d'allongement` : 'Déplacer ici : sans frais') +
+            servedNote(game.servedChange(moving.lineId, preview.stops)) +
             (tooDear ? ' — budget insuffisant' : ' · cliquez pour valider') + ' · Échap pour annuler',
           tooDear,
         );
@@ -233,7 +243,7 @@ export function createBuildTool(view: View, game: Game, lines: LinesView, ui: Bu
       lines.setDraft(mode, [], preview?.path ?? null, hover);
       if (preview) {
         const tooDear = preview.cost > game.state.money;
-        ui.hint(`Prolonger jusqu'ici : ${euros(preview.cost)}${tooDear ? ' — budget insuffisant' : ' · cliquez pour construire'} · Échap pour terminer`, tooDear);
+        ui.hint(`Prolonger jusqu'ici : ${euros(preview.cost)}${servedNote(game.servedChange(extending, preview.stops))}${tooDear ? ' — budget insuffisant' : ' · cliquez pour construire'} · Échap pour terminer`, tooDear);
       } else instructions();
       return;
     }

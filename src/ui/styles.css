@@ -2063,7 +2063,8 @@ button {
     font-size: 11px;
   }
 
-  .hud #hud-pop {
+  .hud #hud-pop,
+  .hud .co2 .more {
     display: none;
   }
 
