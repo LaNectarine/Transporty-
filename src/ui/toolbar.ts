@@ -4,7 +4,7 @@ import type { Game } from '../sim/game';
 import { cityModes, type Mode } from '../sim/types';
 import { MODE_COLOR } from '../render/linesView';
 import { el, int } from './dom';
-import { MODE_ICON } from './icons';
+import { MODE_ICON, setLabel } from './icons';
 
 function roundel(kind: Mode | 'parking', color: string): HTMLElement {
   const icon = el('span', 'icon');
@@ -87,7 +87,7 @@ export function createToolbar(
       button.classList.toggle('locked', !unlocked);
       button.classList.toggle('on', opts.activeMode() === mode);
       button.disabled = !unlocked;
-      sub.textContent = unlocked ? 'Nouvelle ligne' : `🔒 ${int(need)} voy./mois`;
+      setLabel(sub, unlocked ? 'Nouvelle ligne' : `🔒 ${int(need)} voy./mois`);
       gauge.style.width = unlocked ? '0' : `${Math.min(100, (game.stats.totalRiders / need) * 100)}%`;
     }
     const parkOpen = game.parkingsUnlocked();
@@ -95,7 +95,7 @@ export function createToolbar(
     park.classList.toggle('on', opts.parking.on());
     park.disabled = !parkOpen;
     park.title = parkOpen ? 'Un parking à l’entrée de la ville : les automobilistes finissent le trajet sur vos lignes.' : 'Débloqué avec votre deuxième mode de transport.';
-    parkSub.textContent = parkOpen ? `Parking relais · ${game.state.parkings?.length ?? 0}/${BALANCE.parking.max}` : '🔒 2ᵉ mode';
+    setLabel(parkSub, parkOpen ? `Parking relais · ${game.state.parkings?.length ?? 0}/${BALANCE.parking.max}` : '🔒 2ᵉ mode');
     layerButtons.forEach((b) => b.classList.toggle('on', b.dataset.overlay === opts.overlay()));
     transitButton?.classList.toggle('on', opts.transit!.on());
   };

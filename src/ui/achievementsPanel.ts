@@ -1,6 +1,7 @@
 import { achievementsFor } from '../sim/achievements';
 import type { Game } from '../sim/game';
 import { el } from './dom';
+import { setLabel } from './icons';
 
 /** Bouton du bandeau et carnet des succès : les obtenus sont tamponnés, les autres donnent des idées. */
 export function createAchievementsPanel(parent: HTMLElement, hud: HTMLElement, game: Game): void {
@@ -17,7 +18,7 @@ export function createAchievementsPanel(parent: HTMLElement, hud: HTMLElement, g
   const ACHIEVEMENTS = achievementsFor(game.city);
   const render = () => {
     const earned = game.state.achievements.filter((id) => ACHIEVEMENTS.some((a) => a.id === id));
-    button.textContent = `📒 ${earned.length}/${ACHIEVEMENTS.length}`;
+    setLabel(button, `📒 ${earned.length}/${ACHIEVEMENTS.length}`);
     if (!veil || shown === earned.length) return;
     shown = earned.length;
     const card = veil.firstElementChild as HTMLElement;

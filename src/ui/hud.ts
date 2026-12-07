@@ -3,6 +3,7 @@ import { monthlyBalance } from '../sim/economy';
 import { dateLabel, type Game, type Speed } from '../sim/game';
 import { co2SavedKg } from '../sim/co2';
 import { el, euros, int, percent, signedEuros } from './dom';
+import { setLabel } from './icons';
 
 /** « 850 kg », « 12,4 t », « 1 240 t » */
 function tonnes(kg: number): string {
@@ -81,7 +82,7 @@ export function createHud(parent: HTMLElement, game: Game): { refresh(): void; f
     riders.value.textContent = int(game.stats.totalRiders);
     const saved = co2SavedKg(s.lines, game.stats.perLine);
     co2.classList.toggle('hidden', saved <= 0 && !s.co2);
-    co2Month.textContent = `🌿 ${tonnes(saved)} de CO₂`;
+    setLabel(co2Month, `🌿 ${tonnes(saved)} de CO₂`);
     co2Total.textContent = s.co2 ? ` · ${tonnes(s.co2)} en tout` : '';
     co2.title = `Un voyageur sur trois aurait pris la voiture. Par kilomètre, un tram ou un métro épargne environ 150 g de CO₂ par voyageur, un bus 40 g (facteurs ADEME). Ce mois-ci : ${tonnes(saved)} ; depuis le début : ${tonnes(s.co2 ?? 0)}.`;
     served.value.textContent = percent(game.stats.servedShare);
@@ -109,14 +110,16 @@ export function createHud(parent: HTMLElement, game: Game): { refresh(): void; f
     speeds.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.speed === String(s.speed)));
   };
   game.on(refresh);
+  let shownMoment = '';
   refresh();
 
   return {
     refresh,
     frame: () => void (fill.style.width = `${game.state.monthProgress * 100}%`),
     moment(text, title) {
-      if (momentText.textContent !== text) {
-        momentText.textContent = text;
+      if (shownMoment !== text) {
+        setLabel(momentText, text);
+        shownMoment = text;
         momentText.title = title;
       }
     },

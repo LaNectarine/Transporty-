@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { View } from '../render/scene';
 import type { Voice } from '../sim/voices';
 import { el } from './dom';
+import { avatar } from './icons';
 
 const SECONDS = 10;
 const MAX = 2;
@@ -40,7 +41,7 @@ export function createVoices(parent: HTMLElement, view: View): { show(voice: Voi
       const node = el('div', `voice panel ${voice.mood}`, '', { 'data-voice': String(voice.lineId) });
       const text = el('div', 'voice-text');
       text.append(el('b', '', `${voice.name}, ${voice.role}`), el('p', '', `«\u00a0${voice.text}\u00a0»`));
-      node.append(el('span', 'avatar', voice.avatar), text);
+      node.append(avatar(voice.name), text);
       const item = { node, pos: new THREE.Vector3(voice.x, 0, -voice.y), timer: 0 };
       item.timer = window.setTimeout(() => drop(item), SECONDS * 1000);
       node.addEventListener('click', () => drop(item));
