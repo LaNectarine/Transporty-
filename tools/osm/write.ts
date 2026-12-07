@@ -57,8 +57,8 @@ const CITIES: Record<string, Config> = {
     commune: 'Nouméa',
     // carte agrandie vers le nord, jusqu'à Dumbéa et Nakutakoin
     revision: 'b',
-    // trois fois moins d'habitants que Montpellier sur la même étendue
-    demandScale: 2.5,
+    // des habitants bien plus clairsemés qu'à Montpellier, sur une carte plus étendue
+    demandScale: 3,
     places: [
       { name: 'Place des Cocotiers', lat: -22.2745, lon: 166.4405, kind: 'centre' },
       { name: 'Mairie de Nouméa', lat: -22.2713, lon: 166.4394, kind: 'mairie' },
