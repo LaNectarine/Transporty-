@@ -210,7 +210,21 @@ function seaPolygons(coast: Pt[][], b: { minX: number; minY: number; maxX: numbe
     }
     return p;
   };
-  return { polys: out, ashore, nav: { cell: SEA_NAV_CELL, cols: navCols, rows: navRows, originX: b.minX, originY: b.minY, mask } };
+  // les côtés où la carte donne surtout sur la mer : au-delà, c'est le large
+  const share = (cells: string[]) => cells.filter((v) => v === '1').length / Math.max(1, cells.length);
+  const sides: [string, string[]][] = [
+    ['w', mask.map((l) => l[0])], ['e', mask.map((l) => l[navCols - 1])],
+    ['s', [...(mask[0] ?? '')]], ['n', [...(mask[navRows - 1] ?? '')]],
+  ];
+  const wide = sides.filter(([, cells]) => share(cells) > 0.5).map(([side]) => side).join('');
+  const FAR = 15_000;
+  const y0 = wide.includes('s') ? b.minY - FAR : b.minY;
+  const y1 = wide.includes('n') ? b.maxY + FAR : b.maxY;
+  if (wide.includes('w')) out.push([[b.minX - FAR, y0], [b.minX, y0], [b.minX, y1], [b.minX - FAR, y1]]);
+  if (wide.includes('e')) out.push([[b.maxX, y0], [b.maxX + FAR, y0], [b.maxX + FAR, y1], [b.maxX, y1]]);
+  if (wide.includes('s')) out.push([[b.minX, b.minY - FAR], [b.maxX, b.minY - FAR], [b.maxX, b.minY], [b.minX, b.minY]]);
+  if (wide.includes('n')) out.push([[b.minX, b.maxY], [b.maxX, b.maxY], [b.maxX, b.maxY + FAR], [b.minX, b.maxY + FAR]]);
+  return { polys: out, ashore, nav: { cell: SEA_NAV_CELL, cols: navCols, rows: navRows, originX: b.minX, originY: b.minY, mask, ...(wide ? { open: wide } : {}) } };
 }
 
 const CELL = 250;

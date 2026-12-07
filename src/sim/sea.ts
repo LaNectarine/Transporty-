@@ -10,9 +10,23 @@ export interface SeaNav {
 /** Navigation des navettes sur la grille de mer de la ville. */
 export function createSeaNav(sea: SeaGrid | undefined): SeaNav | null {
   if (!sea) return null;
-  const { cell, cols, rows, originX, originY } = sea;
+  // la grille est entourée d'un anneau de cases : du côté où la carte donne sur le large, on peut
+  // contourner une pointe qui touche le bord de la carte
+  const { cell } = sea;
+  const cols = sea.cols + 2;
+  const rows = sea.rows + 2;
+  const originX = sea.originX - cell;
+  const originY = sea.originY - cell;
+  const open = sea.open ?? '';
+  const ring = (c: number, r: number) => c === 0 || r === 0 || c === cols - 1 || r === rows - 1;
   const wet = new Uint8Array(cols * rows);
-  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) wet[r * cols + c] = sea.mask[r]?.[c] === '1' ? 1 : 0;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      wet[r * cols + c] = ring(c, r)
+        ? Number((c === 0 && open.includes('w')) || (c === cols - 1 && open.includes('e')) || (r === 0 && open.includes('s')) || (r === rows - 1 && open.includes('n')))
+        : sea.mask[r - 1]?.[c - 1] === '1' ? 1 : 0;
+    }
+  }
   // on ne navigue que sur la plus grande étendue d'eau : pas d'embarcadère dans un bassin fermé
   const zone = new Int32Array(cols * rows);
   let biggest = 0;
@@ -51,13 +65,13 @@ export function createSeaNav(sea: SeaGrid | undefined): SeaNav | null {
   const piers: number[] = [];
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
-      if (!wet[r * cols + c]) continue;
+      if (!wet[r * cols + c] || ring(c, r)) continue;
       let land = false;
       for (let dr = -1; dr <= 1 && !land; dr++) {
         for (let dc = -1; dc <= 1; dc++) {
           const cc = c + dc;
           const rr = r + dr;
-          if (cc >= 0 && rr >= 0 && cc < cols && rr < rows && !wet[rr * cols + cc]) land = true;
+          if (!ring(cc, rr) && !wet[rr * cols + cc]) land = true;
         }
       }
       if (land) piers.push(r * cols + c);

@@ -43,6 +43,8 @@ export interface SeaGrid {
   originX: number;
   originY: number;
   mask: string[];
+  /** côtés de la carte qui donnent sur le large : lettres parmi n, s, e, w */
+  open?: string;
 }
 
 export interface CityData {

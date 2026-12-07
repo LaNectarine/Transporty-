@@ -81,3 +81,27 @@ describe('navettes maritimes', () => {
     expect(BALANCE.modes.boat.unlockRiders).toBeLessThan(BALANCE.modes.tram.unlockRiders);
   });
 });
+
+describe('le large, au-delà du bord de la carte', () => {
+  // deux baies séparées par une pointe qui touche le bord ouest de la carte
+  const split = ['11111', '11111', '00011', '11111', '11111'].map((l) => l.replace(/11$/, '00'));
+  const grid = (open?: string): SeaGrid => ({ cell: 100, cols: 5, rows: 5, originX: 0, originY: 0, mask: split, ...(open ? { open } : {}) });
+
+  it('sans ouverture sur le large, les deux baies ne communiquent pas', () => {
+    const nav = createSeaNav(grid())!;
+    expect(nav.pier([150, 450], 120) === null || nav.pier([150, 50], 120) === null).toBe(true);
+  });
+
+  it('une carte ouverte à l’ouest laisse contourner la pointe par le large', () => {
+    const nav = createSeaNav(grid('w'))!;
+    const a = nav.pier([150, 50], 120)!;
+    const b = nav.pier([150, 450], 120)!;
+    expect(a).not.toBeNull();
+    expect(b).not.toBeNull();
+    const path = nav.path(a, b)!;
+    expect(path).not.toBeNull();
+    expect(Math.min(...path.map((p) => p[0]))).toBeLessThan(0);
+    // on n'accoste pas au large
+    expect(nav.pier([-50, 250], 40)).toBeNull();
+  });
+});
