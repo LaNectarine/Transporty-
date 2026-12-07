@@ -32,14 +32,14 @@ export interface View {
 const SKY = {
   dayLight: new THREE.Color(0xffffff),
   nightLight: new THREE.Color(0x8ea3e6),
-  dayGround: new THREE.Color(0xead9c4),
-  nightGround: new THREE.Color(0x3a3f66),
+  dayGround: new THREE.Color(0xd9dfe6),
+  nightGround: new THREE.Color(0x26305a),
   sun: new THREE.Color(0xfff1df),
   moon: new THREE.Color(0x9db4ff),
   dusk: new THREE.Color(0xffa76a),
   dayBack: new THREE.Color(PALETTE.background),
-  nightBack: new THREE.Color(0x2c3354),
-  duskBack: new THREE.Color(0xf3b48c),
+  nightBack: new THREE.Color(0x101a33),
+  duskBack: new THREE.Color(0xf2a67e),
 };
 
 const PLACE_ICON: Record<string, string> = {
@@ -67,7 +67,7 @@ export function createView(container: HTMLElement, city: CityData): View {
   const fog = new THREE.Fog(PALETTE.background, 1000, 20000);
   scene.fog = fog;
 
-  const hemi = new THREE.HemisphereLight(0xffffff, 0xead9c4, 2.2);
+  const hemi = new THREE.HemisphereLight(0xffffff, 0xd9dfe6, 2.2);
   scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff1df, 1.55);
   sun.castShadow = true;

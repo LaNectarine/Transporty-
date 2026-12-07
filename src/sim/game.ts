@@ -83,8 +83,8 @@ export type ParkingSpot =
 const MIN_STOP_GAP = 30;
 
 export const LINE_COLORS = [
-  '#e8927c', '#6fb5c9', '#9bc27a', '#c59ad6', '#f0b85a',
-  '#7d9be0', '#e58fb0', '#5fbfa3', '#d98a54', '#9a8fd9',
+  '#e5484d', '#0b84d8', '#1f9d6b', '#8e4ec6', '#f08c00',
+  '#3358d4', '#d6409f', '#12a594', '#b8590e', '#6e56cf',
 ];
 
 const MONTHS = [
