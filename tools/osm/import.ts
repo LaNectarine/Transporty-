@@ -21,6 +21,8 @@ export interface ImportOptions {
   origin: { lat: number; lon: number };
   bbox: { south: number; west: number; north: number; east: number };
   /** habitants de la commune, répartis sur ses logements */
+  /** suffixe de version, à changer quand l'emprise de la carte change (les anciennes parties ne s'y retrouveraient pas) */
+  revision?: string;
   population: number;
   /** nom de la commune qui totalise `population`, quand les données en contiennent plusieurs */
   commune?: string;
@@ -216,7 +218,7 @@ function seaPolygons(coast: Pt[][], b: { minX: number; minY: number; maxX: numbe
     ['w', mask.map((l) => l[0])], ['e', mask.map((l) => l[navCols - 1])],
     ['s', [...(mask[0] ?? '')]], ['n', [...(mask[navRows - 1] ?? '')]],
   ];
-  const wide = sides.filter(([, cells]) => share(cells) > 0.5).map(([side]) => side).join('');
+  const wide = sides.filter(([, cells]) => share(cells) > 0.25).map(([side]) => side).join('');
   const FAR = 15_000;
   const y0 = wide.includes('s') ? b.minY - FAR : b.minY;
   const y1 = wide.includes('n') ? b.maxY + FAR : b.maxY;
@@ -228,6 +230,8 @@ function seaPolygons(coast: Pt[][], b: { minX: number; minY: number; maxX: numbe
 }
 
 const CELL = 250;
+/** En deçà de cette longueur de voies, la ville est considérée sans chemin de fer. */
+const MIN_RAIL_M = 1000;
 const M_PER_DEG = 111_195;
 /** Au-delà de cette longueur, une rue reçoit des nœuds intermédiaires pour qu'on puisse y poser des arrêts. */
 const MAX_EDGE = 120;
@@ -635,7 +639,9 @@ export function buildCity(sources: OsmElement[][], opts: ImportOptions): CityDat
   }
 
   const roads = buildGraph(roadWays, inBounds);
-  const rails = buildGraph(railWays, inBounds);
+  // un bout de voie isolé (ancien tunnel, voie de musée) ne fait pas un réseau ferré
+  const railLength = railWays.reduce((sum, w) => sum + w.pts.slice(1).reduce((d, p, i) => d + Math.hypot(p[0] - w.pts[i][0], p[1] - w.pts[i][1]), 0), 0);
+  const rails = buildGraph(railLength >= MIN_RAIL_M ? railWays : [], inBounds);
 
   // --- bâtiments et grilles ----------------------------------------------
   const commune = joinRings(communeParts);

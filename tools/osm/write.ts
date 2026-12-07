@@ -52,9 +52,11 @@ const CITIES: Record<string, Config> = {
     id: 'noumea',
     name: 'Nouméa',
     origin: { lat: -22.2745, lon: 166.4405 }, // place des Cocotiers
-    bbox: { south: -22.32, west: 166.39, north: -22.2, east: 166.51 },
+    bbox: { south: -22.32, west: 166.39, north: -22.145, east: 166.51 },
     population: 94_000,
     commune: 'Nouméa',
+    // carte agrandie vers le nord, jusqu'à Dumbéa et Nakutakoin
+    revision: 'b',
     // trois fois moins d'habitants que Montpellier sur la même étendue
     demandScale: 2.5,
     places: [
@@ -77,6 +79,7 @@ const CITIES: Record<string, Config> = {
       { name: 'Plage du Kuendu', lat: -22.2597, lon: 166.3905, kind: 'loisirs' },
       { name: 'Parc du Ouen Toro', lat: -22.3077, lon: 166.4558, kind: 'loisirs' },
       { name: 'Dumbéa Mall', lat: -22.2039, lon: 166.4514, kind: 'commerce' },
+      { name: 'Mairie de Dumbéa', lat: -22.1678, lon: 166.4578, kind: 'mairie' },
     ],
     // les lignes de bus portent leur numéro au début de leur nom (« L3 - Tanéo »)
     transit: { name: 'Tanéo', network: /tan[ée]o/i, ref: (t) => /^([A-Z]\d+)\b/.exec(t.name ?? '')?.[1] },
@@ -109,7 +112,7 @@ for (const file of readdirSync(DIR).sort()) {
 
 const city = buildCity(sources, {
   ...config,
-  version: `osm-${stamp}`,
+  version: `osm-${stamp}${config.revision ? `-${config.revision}` : ''}`,
   transit: { ...config.transit, ...(stops.length > 0 ? { stops } : {}) },
 });
 
