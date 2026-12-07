@@ -56,6 +56,11 @@ export interface Balance {
   growthRise: number;
   /** un habitant donne des nouvelles d'une ligne tous les N mois */
   voiceEveryMonths: number;
+  /**
+   * CO₂ évité : part des voyageurs qui auraient pris la voiture, part de la ligne parcourue par un trajet moyen,
+   * et grammes de CO₂ épargnés par voyageur et par kilomètre selon le mode (voiture ≈ 120 g, moins ce qu'émet le mode)
+   */
+  co2: { carShare: number; tripShare: number; savedPerKm: Record<Mode, number> };
   /** Duel avec le réseau réel : arrêts supposés tous les N mètres, quartier relié si un arrêt est à moins de R mètres, prime par manche gagnée. */
   duel: { stopGapM: Record<Mode, number>; districtRadiusM: number; bonus: number };
   /** Demandes des habitants. */
@@ -154,6 +159,7 @@ export const BALANCE: Balance = {
   milestones: [0.25, 0.5, 0.75],
   growthRise: 2,
   voiceEveryMonths: 3,
+  co2: { carShare: 0.5, tripShare: 0.4, savedPerKm: { bus: 60, boat: 40, tram: 115, metro: 115, rer: 112 } },
   duel: { stopGapM: { bus: 350, boat: 2000, tram: 500, metro: 800, rer: 2000 }, districtRadiusM: 400, bonus: 50000 },
   // La journée d'une ligne : chaque moment a sa part des voyageurs et sa part des places offertes.
   // Les heures de pointe concentrent la demande plus que les places : c'est là qu'une ligne sature d'abord.

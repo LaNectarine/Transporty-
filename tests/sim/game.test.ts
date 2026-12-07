@@ -377,6 +377,18 @@ describe('ajouter ou retirer un arrêt', () => {
     expect(xs(game)).toEqual([stop(0).x, stop(1).x, stop(4).x, stop(6).x, stop(8).x]);
   });
 
+  it('compte les habitants gagnés ou perdus par un changement d’arrêts, toutes lignes confondues', () => {
+    const { game, id, line } = setup();
+    game.city.grid.pop[10] = 3_000;
+    expect(game.servedChange(id, [...line.stops, stop(6)])).toBe(0);
+    expect(game.servedChange(id, [...line.stops, stop(10)])).toBe(3_000);
+    expect(game.servedChange(id, line.stops.slice(1))).toBe(-20_000);
+    // une autre ligne dessert déjà ces habitants : les rejoindre n'en gagne aucun
+    game.state.money = 10_000_000;
+    game.createLine('bus', [stop(10), stop(12)]);
+    expect(game.servedChange(id, [...line.stops, stop(10)])).toBe(0);
+  });
+
   it('refuse un arrêt collé à un autre, ou trop cher', () => {
     const { game, id } = setup();
     expect(game.insertPreview(id, stop(4))).toBeNull();

@@ -1,3 +1,5 @@
+import { co2SavedKg } from './co2';
+import { lineCells } from './coverage';
 import type { CityData, Pt } from '../city/types';
 import { BALANCE } from './balance';
 import { buildCost, extendCost, monthlyBalance, refund } from './economy';
@@ -41,6 +43,8 @@ export interface GameState {
   /** identifiants des succès obtenus, et petits compteurs qui les nourrissent */
   achievements: string[];
   tally: Tally;
+  /** CO₂ évité depuis le début de la partie, en kg */
+  co2?: number;
   /** recettes et coûts de chaque ligne sur les douze derniers mois : [recettes, coûts] par mois */
   history?: Record<number, [number, number][]>;
   /** parkings relais posés à l'entrée de la ville */
@@ -340,6 +344,7 @@ export class Game {
       h.push([Math.round(st.revenue), Math.round(st.upkeep)]);
       if (h.length > 12) h.shift();
     }
+    s.co2 = (s.co2 ?? 0) + co2SavedKg(s.lines, this.stats.perLine);
     this.emit({ type: 'month', net: balance.net });
 
     for (const mode of cityModes(this.city)) {
@@ -577,6 +582,25 @@ export class Game {
     line.lengthM = preview.lengthM;
     this.networkChanged();
     return { ok: true, lineId };
+  }
+
+  /**
+   * Habitants que le réseau gagnerait (ou perdrait) si la ligne prenait ces arrêts :
+   * ceux qui entrent à portée d'un arrêt, moins ceux qui en sortent, toutes lignes confondues.
+   */
+  servedChange(lineId: number, stops: Stop[]): number {
+    const line = this.line(lineId);
+    if (!line) return 0;
+    const pop = this.city.grid.pop;
+    const count = (lines: Pick<Line, 'mode' | 'stops'>[]) => {
+      const cells = new Set<number>();
+      for (const l of lines) for (const c of lineCells(this.city, l)) cells.add(c);
+      let total = 0;
+      for (const c of cells) total += pop[c];
+      return total;
+    };
+    const others = this.state.lines.filter((l) => l.id !== lineId);
+    return Math.round(count([...others, { mode: line.mode, stops }]) - count(this.state.lines));
   }
 
   /** Ce que rapporterait le retrait de l'arrêt n° `index` ; null si la ligne n'aurait plus deux arrêts valides. */

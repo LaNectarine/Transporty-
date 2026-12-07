@@ -57,6 +57,7 @@ function isState(s: unknown): s is GameState {
             (q.kind !== 'direct' || MODES.includes(q.mode!)) &&
             (q.kind !== 'time' || Number.isFinite(q.minutes)),
         ))) &&
+    (st.co2 === undefined || (Number.isFinite(st.co2) && st.co2 >= 0)) &&
     (st.history === undefined ||
       (!!st.history && typeof st.history === 'object' &&
         Object.values(st.history).every((h) => Array.isArray(h) && h.every((m) => Array.isArray(m) && m.length === 2 && m.every((v) => Number.isFinite(v)))))) &&

@@ -231,6 +231,10 @@ function seaPolygons(coast: Pt[][], b: { minX: number; minY: number; maxX: numbe
 
 const CELL = 250;
 /** En deçà de cette longueur de voies, la ville est considérée sans chemin de fer. */
+/** distance maximale (m) entre le repère d'un lieu et la rue la plus proche */
+const PLACE_ROAD_M = 25;
+/** au-delà, on ne déplace pas le lieu : il n'y a pas de rue à lui donner */
+const PLACE_SNAP_M = 600;
 const MIN_RAIL_M = 1000;
 const M_PER_DEG = 111_195;
 /** Au-delà de cette longueur, une rue reçoit des nœuds intermédiaires pour qu'on puisse y poser des arrêts. */
@@ -729,9 +733,33 @@ export function buildCity(sources: OsmElement[][], opts: ImportOptions): CityDat
   }
 
   const sea = seaPolygons(coast, bounds);
+  // un lieu se pose au bord de la rue la plus proche : son repère tombe là où l'on mettrait l'arrêt
+  const streets = roads.edges.filter((e) => e.cls !== 'motorway').map((e) => [roads.nodes[e.a], roads.nodes[e.b]] as [Pt, Pt]);
+  const byStreet = (p: Pt): Pt => {
+    let best: Pt | null = null;
+    let bestD = Infinity;
+    for (const [a, b] of streets) {
+      if (Math.abs(a[0] - p[0]) > bestD + 600 || Math.abs(a[1] - p[1]) > bestD + 600) continue;
+      const dx = b[0] - a[0];
+      const dy = b[1] - a[1];
+      const len2 = dx * dx + dy * dy;
+      const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2));
+      const q: Pt = [a[0] + t * dx, a[1] + t * dy];
+      const d = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (d < bestD) {
+        bestD = d;
+        best = q;
+      }
+    }
+    // sans rue aux alentours, le lieu reste où il est
+    if (!best || bestD <= PLACE_ROAD_M || bestD > PLACE_SNAP_M) return p;
+    const k = PLACE_ROAD_M / bestD;
+    return [best[0] + (p[0] - best[0]) * k, best[1] + (p[1] - best[1]) * k];
+  };
   const places = (opts.places ?? [])
+    .filter((p) => inBounds(xy(p)))
     .map((p) => {
-      const [x, y] = sea.ashore(xy(p));
+      const [x, y] = byStreet(sea.ashore(xy(p)));
       return { name: p.name, x: r1(x), y: r1(y), kind: p.kind };
     })
     .filter((p) => inBounds([p.x, p.y]));
@@ -742,7 +770,7 @@ export function buildCity(sources: OsmElement[][], opts: ImportOptions): CityDat
     .sort((a, b) => Number(/^Collège/.test(a.name)) - Number(/^Collège/.test(b.name)) || a.name.localeCompare(b.name, 'fr'));
   for (const s of schools) {
     if (places.some((p) => (p.kind === 'ecole' && Math.hypot(p.x - s.x, p.y - s.y) < 180) || p.name === s.name)) continue;
-    const [x, y] = sea.ashore([s.x, s.y]);
+    const [x, y] = byStreet(sea.ashore([s.x, s.y]));
     places.push({ name: s.name, x: r1(x), y: r1(y), kind: 'ecole' });
   }
 

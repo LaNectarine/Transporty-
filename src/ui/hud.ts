@@ -1,7 +1,15 @@
 import { BALANCE } from '../sim/balance';
 import { monthlyBalance } from '../sim/economy';
 import { dateLabel, type Game, type Speed } from '../sim/game';
+import { co2SavedKg } from '../sim/co2';
 import { el, euros, int, percent, signedEuros } from './dom';
+
+/** « 850 kg », « 12,4 t », « 1 240 t » */
+function tonnes(kg: number): string {
+  if (kg < 1000) return `${Math.round(kg)} kg`;
+  const t = kg / 1000;
+  return `${t < 100 ? t.toFixed(1).replace('.', ',') : int(t)} t`;
+}
 
 export function createHud(parent: HTMLElement, game: Game): { refresh(): void; frame(): void; moment(text: string, title: string): void } {
   const hud = el('div', 'hud panel');
@@ -17,6 +25,13 @@ export function createHud(parent: HTMLElement, game: Game): { refresh(): void; f
   const net = el('small', '', '', { id: 'hud-net' });
   money.box.appendChild(net);
   const riders = stat('Voyageurs / mois', 'hud-riders');
+  // le bon côté de tout ça : les voitures restées au garage
+  const co2 = el('small', 'co2', '', { id: 'hud-co2' });
+  const co2Month = el('span');
+  const co2More = el('span', 'more', ' en moins / mois');
+  const co2Total = el('span', 'more');
+  co2.append(co2Month, co2More, co2Total);
+  riders.box.appendChild(co2);
   const served = stat('Habitants desservis', 'hud-served');
   const people = el('small', '', '', { id: 'hud-pop' });
   served.box.appendChild(people);
@@ -64,6 +79,11 @@ export function createHud(parent: HTMLElement, game: Game): { refresh(): void; f
     net.textContent = `${signedEuros(balance.net)} / mois`;
     net.classList.toggle('low', balance.net < 0);
     riders.value.textContent = int(game.stats.totalRiders);
+    const saved = co2SavedKg(s.lines, game.stats.perLine);
+    co2.classList.toggle('hidden', saved <= 0 && !s.co2);
+    co2Month.textContent = `🌿 ${tonnes(saved)} de CO₂`;
+    co2Total.textContent = s.co2 ? ` · ${tonnes(s.co2)} en tout` : '';
+    co2.title = `Une partie de vos voyageurs auraient pris la voiture : chaque trajet en transport en commun épargne du CO₂. Ce mois-ci : ${tonnes(saved)} ; depuis le début : ${tonnes(s.co2 ?? 0)}.`;
     served.value.textContent = percent(game.stats.servedShare);
     const pop = game.city.grid.pop.reduce((a, b) => a + b, 0);
     const gained = pop - game.baseCity.grid.pop.reduce((a, b) => a + b, 0);

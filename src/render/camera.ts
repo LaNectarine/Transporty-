@@ -26,7 +26,7 @@ export interface CameraRig {
 
 export function createCameraRig(canvas: HTMLCanvasElement, city: CityData): CameraRig {
   // on peut reculer jusqu'à voir toute la carte, même sur une grande ville
-  const DIST_MAX = Math.max(13000, Math.hypot(city.bounds.maxX - city.bounds.minX, city.bounds.maxY - city.bounds.minY) * 0.83);
+  const DIST_MAX = Math.max(13000, Math.hypot(city.bounds.maxX - city.bounds.minX, city.bounds.maxY - city.bounds.minY) * 0.9);
   const camera = new THREE.PerspectiveCamera(32, 1, 10, 60000);
   const target = new THREE.Vector3(200, 0, 300);
   let azimuth = -0.35;
@@ -171,7 +171,7 @@ export function createCameraRig(canvas: HTMLCanvasElement, city: CityData): Came
       target.x = (Math.min(...xs) + Math.max(...xs)) / 2;
       target.z = -(Math.min(...ys) + Math.max(...ys)) / 2;
       const span = Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
-      goalDist = Math.min(DIST_MAX * 0.7, Math.max(1800, span * 1.7));
+      goalDist = Math.min(DIST_MAX, Math.max(1800, span * 1.7));
       arriving = true;
     },
     setIdle(value: boolean) {
