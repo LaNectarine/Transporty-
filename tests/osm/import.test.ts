@@ -143,8 +143,19 @@ describe('import OpenStreetMap', () => {
     });
     expect(c.places).toHaveLength(1);
     expect(c.places![0]).toMatchObject({ name: 'La Gare', kind: 'gare' });
+    // noté à 100 m de la rue principale, le repère est ramené à 25 m d'elle
     expect(c.places![0].x).toBeCloseTo(250, 0);
-    expect(c.places![0].y).toBeCloseTo(100, 0);
+    expect(c.places![0].y).toBeCloseTo(25, 0);
+  });
+
+  it('laisse en place un lieu déjà au bord d’une rue, ou sans rue alentour', () => {
+    const c = buildCity([elements], {
+      ...OPTS,
+      places: [{ name: 'Le Kiosque', ...at(-12, 150), kind: 'loisirs' }, { name: 'Le Phare', ...at(950, -900), kind: 'loisirs' }],
+    });
+    expect(c.places![0]).toMatchObject({ x: 150, y: -12 });
+    expect(c.places![1].x).toBeCloseTo(-900, 0);
+    expect(c.places![1].y).toBeCloseTo(950, 0);
   });
 
   describe('réseau réel', () => {
@@ -231,12 +242,12 @@ describe('bord de mer et lignes de bus sans numéro', () => {
   it('ramène sur la terre ferme un lieu noté dans l’eau', () => {
     const c = buildCity([[coast, island, road]], {
       ...opts, transit: undefined,
-      places: [{ name: 'La Plage', ...at(500, 420), kind: 'loisirs' }, { name: 'La Mairie', ...at(0, -200), kind: 'mairie' }],
+      places: [{ name: 'La Plage', ...at(900, 420), kind: 'loisirs' }, { name: 'La Mairie', ...at(0, -200), kind: 'mairie' }],
     });
     const [beach, hall] = c.places!;
     expect(beach.x).toBeLessThan(300);
     expect(beach.x).toBeGreaterThan(200);
-    expect(beach.y).toBeCloseTo(500, -2);
+    expect(beach.y).toBeCloseTo(900, -2);
     expect(hall.x).toBeCloseTo(-200, 0);
   });
 
@@ -265,7 +276,8 @@ describe('collèges et lycées', () => {
       closed({ building: 'school', amenity: 'school', name: 'Lycée Bâti' }, square(-300, -300, 15)),
     ]], OPTS);
     expect(c.places!.map((p) => [p.name, p.kind])).toEqual([['Lycée Clemenceau', 'ecole'], ['Collège Voltaire', 'ecole']]);
-    expect(c.places![1].x).toBeCloseTo(300, 0);
+    // le collège, noté à l'écart, est ramené au bout de la rue la plus proche
+    expect(Math.hypot(c.places![1].x - 400, c.places![1].y - 200)).toBeCloseTo(25, 0);
     expect(c.buildings).toHaveLength(city.buildings.length + 1);
   });
 });
