@@ -6,6 +6,8 @@ export interface Prefs {
   sound: boolean;
   /** paroles d'habitants sur la carte */
   voices: boolean;
+  /** le tutoriel a déjà été suivi ou passé */
+  tutorial?: boolean;
   /** dernière ville jouée */
   city?: string;
 }
@@ -20,6 +22,7 @@ export function loadPrefs(storage: Storage): Prefs {
       cycle: typeof raw.cycle === 'boolean' ? raw.cycle : DEFAULTS.cycle,
       sound: typeof raw.sound === 'boolean' ? raw.sound : DEFAULTS.sound,
       voices: typeof raw.voices === 'boolean' ? raw.voices : DEFAULTS.voices,
+      ...(raw.tutorial === true ? { tutorial: true } : {}),
       ...(typeof raw.city === 'string' ? { city: raw.city } : {}),
     };
   } catch {

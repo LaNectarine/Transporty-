@@ -17,6 +17,14 @@ describe('réglages', () => {
     expect(loadPrefs(s)).toEqual({ cycle: false, sound: true, voices: true });
   });
 
+  it('retiennent que le tutoriel a été suivi', () => {
+    const s = memory();
+    savePrefs(s, { cycle: true, sound: true, voices: true, tutorial: true });
+    expect(loadPrefs(s).tutorial).toBe(true);
+    s.setItem('transporty.prefs', '{"tutorial":"oui"}');
+    expect(loadPrefs(s).tutorial).toBeUndefined();
+  });
+
   it('ignorent un contenu abîmé ou étranger', () => {
     const s = memory();
     s.setItem('transporty.prefs', '{oops');

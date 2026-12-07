@@ -33,6 +33,7 @@ import { createLinePanel } from './ui/linePanel';
 import { createParkingTool, type ParkingTool } from './ui/parkingTool';
 import { transferHubs } from './sim/transfers';
 import { createToasts } from './ui/toasts';
+import { createTutorial } from './ui/tutorial';
 import { createToolbar } from './ui/toolbar';
 
 declare global {
@@ -354,12 +355,31 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
   });
 
   if (notice) toasts.show(notice[0], notice[1], 16);
+  // une première partie est accompagnée ; ensuite, le bouton « ? » rejoue le tutoriel
+  let tutorial: { stop(): void } | null = null;
+  const teach = () => {
+    tutorial?.stop();
+    tutorial = createTutorial(ui, game, {
+      overlay: () => overlays.current(),
+      activeMode: () => tool.active(),
+      onEnd: () => {
+        tutorial = null;
+        savePrefs(storage, { ...loadPrefs(storage), tutorial: true });
+      },
+    });
+  };
+  const help = el('button', '', '?', { 'data-action': 'tutorial', title: 'Revoir le tutoriel' });
+  help.addEventListener('click', teach);
+  prefBox.appendChild(help);
   if (!saved) {
-    toasts.show(
-      `Bienvenue à ${city.name}`,
-      'Regardez où vivent les habitants avec le calque « Habitants », puis tracez votre première ligne de bus.',
-      14,
-    );
+    if (!loadPrefs(storage).tutorial) teach();
+    else {
+      toasts.show(
+        `Bienvenue à ${city.name}`,
+        'Regardez où vivent les habitants avec le calque « Habitants », puis tracez votre première ligne de bus.',
+        14,
+      );
+    }
   }
   saveGame(storage, game.state);
 }

@@ -18,6 +18,16 @@ Puis ouvrir l'adresse affichée. Commandes : clic gauche pour poser un arrêt ou
 glisser pour se déplacer, clic droit + glisser pour tourner et incliner, molette pour zoomer,
 Entrée pour terminer une ligne, Échap pour annuler, Espace pour mettre en pause.
 
+## Mise en ligne
+
+`.github/workflows/pages.yml` publie le jeu sur GitHub Pages à chaque changement de la branche `main`
+(tests, construction, puis mise en ligne de `dist/`). À activer une fois dans les réglages du dépôt :
+*Settings → Pages → Source : GitHub Actions*. Le site ne dépend d'aucun serveur : `dist/` peut aussi être
+déposé tel quel chez n'importe quel hébergeur de fichiers statiques.
+
+Les parties vivent dans le navigateur. L'accueil permet d'en exporter une dans un fichier et de la
+reprendre ailleurs ; quand une carte est mise à jour, la partie en cours est adaptée (`src/sim/migrate.ts`).
+
 ## Développement
 
 ```bash
