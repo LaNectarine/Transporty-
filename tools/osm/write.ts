@@ -12,11 +12,11 @@ const CITIES: Record<string, Config> = {
     id: 'montpellier',
     name: 'Montpellier',
     origin: { lat: 43.6086, lon: 3.8797 }, // place de la Comédie
-    bbox: { south: 43.55, west: 3.775, north: 43.675, east: 4.03 },
+    bbox: { south: 43.51, west: 3.775, north: 43.675, east: 4.03 },
     population: 300_000,
     commune: 'Montpellier',
-    // carte agrandie aux communes voisines : de Saint-Jean-de-Védas à Mauguio, de Lattes et Pérols à Jacou
-    revision: 'b',
+    // carte agrandie aux communes voisines : de Saint-Jean-de-Védas à Mauguio, de Jacou jusqu'à la mer à Palavas et Carnon
+    revision: 'c',
     // positions relevées à la main, à une centaine de mètres près
     places: [
       { name: 'Gare Saint-Roch', lat: 43.6047, lon: 3.8807, kind: 'gare' },
@@ -55,6 +55,12 @@ const CITIES: Record<string, Config> = {
       { name: 'Vendargues', lat: 43.6568, lon: 3.9687, kind: 'mairie' },
       { name: 'Aéroport Montpellier-Méditerranée', lat: 43.5795, lon: 3.965, kind: 'gare' },
       { name: 'Sud de France Arena', lat: 43.5727, lon: 3.948, kind: 'culture' },
+      // le bord de mer
+      { name: 'Palavas-les-Flots', lat: 43.5278, lon: 3.9315, kind: 'mairie' },
+      { name: 'Plage de Palavas', lat: 43.5262, lon: 3.9245, kind: 'loisirs' },
+      { name: 'Port de Carnon', lat: 43.5467, lon: 3.9796, kind: 'loisirs' },
+      { name: 'Plage de Carnon', lat: 43.5445, lon: 3.972, kind: 'loisirs' },
+      { name: 'Villeneuve-lès-Maguelone', lat: 43.5328, lon: 3.8627, kind: 'mairie' },
     ],
     transit: { name: 'TaM', network: /\btam\b/i },
     offMap: {

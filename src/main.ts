@@ -434,7 +434,7 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
 }
 
 const CITIES: HomeCity[] = [
-  { id: 'montpellier', name: 'Montpellier', note: 'Bus, tram, métro, RER' },
+  { id: 'montpellier', name: 'Montpellier', note: 'Bus, tram, métro, RER · navettes à Palavas' },
   { id: 'noumea', name: 'Nouméa', note: 'Bus, tram, métro · en bord de lagon' },
 ];
 
