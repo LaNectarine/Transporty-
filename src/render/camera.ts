@@ -67,20 +67,55 @@ export function createCameraRig(canvas: HTMLCanvasElement, city: CityData): Came
   };
 
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  // doigts posés sur la carte : un seul déplace, deux zooment, tournent et inclinent
+  const fingers = new Map<number, { x: number; y: number }>();
+  let pinch: { gap: number; angle: number; y: number } | null = null;
+  /** seuil sous lequel un appui reste un clic : un doigt tremble plus qu'une souris */
+  let slack = 5;
+  const twoFingers = () => {
+    const [a, b] = [...fingers.values()];
+    return { gap: Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)), angle: Math.atan2(b.y - a.y, b.x - a.x), y: (a.y + b.y) / 2 };
+  };
   canvas.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch') {
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (fingers.size >= 2) {
+        // un deuxième doigt : ce n'est plus un clic
+        pinch = fingers.size === 2 ? twoFingers() : null;
+        drag = null;
+        lastMoved = 999;
+        return;
+      }
+    }
+    slack = e.pointerType === 'touch' ? 10 : 5;
     drag = { button: e.button, x: e.clientX, y: e.clientY, moved: 0 };
     lastMoved = 0;
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', (e) => {
+    if (fingers.has(e.pointerId)) {
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && fingers.size === 2) {
+        const now = twoFingers();
+        leave();
+        arriving = false;
+        const zoomed = Math.min(ride ? 1600 : DIST_MAX, Math.max(ride ? 220 : DIST_MIN, goalDist * (pinch.gap / now.gap)));
+        dist *= zoomed / goalDist;
+        goalDist = zoomed;
+        azimuth -= Math.atan2(Math.sin(now.angle - pinch.angle), Math.cos(now.angle - pinch.angle));
+        tilt = Math.min(TILT_MAX, Math.max(TILT_MIN, tilt + (now.y - pinch.y) * 0.004));
+        pinch = now;
+        return;
+      }
+    }
     if (!drag) return;
     const dx = e.clientX - drag.x;
     const dy = e.clientY - drag.y;
     drag.x = e.clientX;
     drag.y = e.clientY;
     drag.moved += Math.abs(dx) + Math.abs(dy);
-    lastMoved = drag.moved;
-    if (drag.moved < 5) return;
+    if (drag.moved < slack) return;
+    lastMoved = Math.max(lastMoved, drag.moved);
     leave();
     arriving = false;
     if (drag.button === 0) {
@@ -91,7 +126,9 @@ export function createCameraRig(canvas: HTMLCanvasElement, city: CityData): Came
       tilt = Math.min(TILT_MAX, Math.max(TILT_MIN, tilt + dy * 0.004));
     }
   });
-  const end = () => {
+  const end = (e: PointerEvent) => {
+    fingers.delete(e.pointerId);
+    pinch = null;
     drag = null;
   };
   canvas.addEventListener('pointerup', end);
@@ -116,7 +153,7 @@ export function createCameraRig(canvas: HTMLCanvasElement, city: CityData): Came
     camera,
     target,
     distance: () => dist,
-    dragged: () => lastMoved >= 5,
+    dragged: () => lastMoved >= slack,
     following: () => ride !== null,
     follow(pose, onEnd) {
       if (!pose) return leave();

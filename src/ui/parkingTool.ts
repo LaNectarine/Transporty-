@@ -10,6 +10,9 @@ export interface ParkingTool {
   toggle(): void;
   cancel(): void;
   active(): boolean;
+  /** un emplacement désigné au doigt attend d'être validé */
+  pending(): boolean;
+  confirm(): void;
 }
 
 const WHY: Record<Exclude<ParkingSpot, { ok: true }>['reason'], string> = {
@@ -64,9 +67,12 @@ export function createParkingTool(
     return best;
   };
 
+  /** au doigt, pas de survol : un premier appui montre le prix, le bouton « Valider » construit */
+  let pending: [number, number] | null = null;
   const stop = () => {
     if (!on) return;
     on = false;
+    pending = null;
     ghost = null;
     view.canvas.style.cursor = '';
     draw();
@@ -75,9 +81,11 @@ export function createParkingTool(
   };
 
   view.canvas.addEventListener('pointermove', (e) => {
-    if (!on) return;
+    if (!on || e.pointerType === 'touch') return;
     const p = groundPoint(view, e.clientX, e.clientY);
-    if (!p) return;
+    if (p) hoverAt(p);
+  });
+  const hoverAt = (p: Pt) => {
     if (existing(p) >= 0) {
       ghost = null;
       draw();
@@ -101,12 +109,21 @@ export function createParkingTool(
       ui.hint(WHY[spot.reason], true);
     }
     draw();
-  });
+  };
 
   view.canvas.addEventListener('pointerup', (e) => {
     if (!on || e.button !== 0 || view.rig.dragged()) return;
     const p = groundPoint(view, e.clientX, e.clientY);
     if (!p) return;
+    if (e.pointerType === 'touch') {
+      pending = null;
+      hoverAt(p);
+      pending = existing(p) >= 0 || game.parkingSpot(p).ok ? p : null;
+      return ui.onStateChange();
+    }
+    clickAt(p);
+  });
+  const clickAt = (p: Pt) => {
     const hit = existing(p);
     if (hit >= 0) {
       game.removeParking(hit);
@@ -127,7 +144,7 @@ export function createParkingTool(
         : `🅿️ Parking relais ouvert. Amenez-y un arrêt (à moins de ${BALANCE.parking.linkM} m) pour qu’il serve.`,
     );
     help();
-  });
+  };
 
   window.addEventListener('keydown', (e) => {
     if (on && (e.key === 'Escape' || e.key === 'Enter')) stop();
@@ -149,5 +166,12 @@ export function createParkingTool(
     },
     cancel: stop,
     active: () => on,
+    pending: () => pending !== null,
+    confirm() {
+      const p = pending;
+      pending = null;
+      if (on && p) clickAt(p);
+      ui.onStateChange();
+    },
   };
 }

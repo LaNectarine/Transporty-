@@ -35,16 +35,28 @@ import { transferHubs } from './sim/transfers';
 import { createToasts } from './ui/toasts';
 import { createTutorial } from './ui/tutorial';
 import { createToolbar } from './ui/toolbar';
+import { createMobileNav } from './ui/mobile';
 
 declare global {
   interface Window {
     __ready?: boolean;
     __game?: Game;
+    __camera?: () => { x: number; z: number; dist: number };
     __debug?: { draftStops(): number; setDay?(t: number): void; frame?(pts: [number, number][]): void };
   }
 }
 
 const storage = safeStorage(() => window.localStorage);
+
+/** Les consignes parlent de clics et de touches : au doigt, on touche la carte et on se sert des boutons. */
+function touchWording(message: string): string {
+  return message
+    .replace(/ · (Échap|Entrée) pour (terminer|annuler)/g, '')
+    .replace(/ · cliquez pour (valider|construire)/g, ' · validez avec ✓')
+    .replace(/^Cliquez pour fermer/, 'Fermer')
+    .replace(/Cliquez/g, 'Touchez')
+    .replace(/cliquez/g, 'touchez');
+}
 
 const MODE_NAME = { bus: 'bus', boat: 'bateau', tram: 'tram', metro: 'métro', rer: 'RER' } as const;
 
@@ -56,8 +68,44 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
   const ui = el('div', 'ui');
   app.appendChild(ui);
   const toasts = createToasts(ui);
+  // l'aide de l'outil en main, et ses boutons (indispensables sans clavier)
+  const dock = el('div', 'tool-dock');
   const hint = el('div', 'hint panel hidden');
-  ui.appendChild(hint);
+  const toolActions = el('div', 'tool-actions hidden');
+  dock.append(hint, toolActions);
+  ui.appendChild(dock);
+  const touch = window.matchMedia('(pointer: coarse)').matches;
+  const showHint = (message: string | null, warn = false) => {
+    hint.textContent = message ? (touch ? touchWording(message) : message) : '';
+    hint.classList.toggle('hidden', !message);
+    hint.classList.toggle('warn', warn);
+    showToolActions();
+  };
+  const showToolActions = () => {
+    const c = tool?.controls();
+    const park = parking?.active();
+    const list: [string, string, string, () => void][] = [];
+    if (c?.confirm) list.push(['confirm', '✓ Valider', 'primary', () => tool.confirm()]);
+    if (park && parking.pending()) list.push(['confirm', '✓ Valider', 'primary', () => parking.confirm()]);
+    if (c?.undo) list.push(['undo', '↩ Retirer le dernier', '', () => tool.undo()]);
+    if (c?.finish) list.push(['finish', '✓ Terminer la ligne', 'primary', () => tool.finish()]);
+    if (c) list.push(['cancel', c.edit ? 'Terminé' : '✕ Annuler', '', () => tool.cancel()]);
+    if (park) list.push(['cancel', 'Terminé', '', () => parking.cancel()]);
+    const key = list.map((l) => l[0] + l[1]).join('|');
+    if (toolActions.dataset.key === key) return;
+    toolActions.dataset.key = key;
+    toolActions.replaceChildren(
+      ...list.map(([id, label, cls, run]) => {
+        const b = el('button', cls, label, { 'data-tool-action': id });
+        b.addEventListener('click', run);
+        return b;
+      }),
+    );
+    toolActions.classList.toggle('hidden', list.length === 0);
+    // sur téléphone, la carte reste dégagée tant qu'un outil est en main
+    ui.classList.toggle('tooling', list.length > 0);
+    if (list.length > 0) nav?.close();
+  };
 
   const lines = createLinesView(view, game);
   const overlays = createOverlays(view, game.city, game);
@@ -79,30 +127,30 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
   const ride = createRideMode(ui, view, lines, game);
 
   const tool = createBuildTool(view, game, lines, {
-    hint(message, warn = false) {
-      hint.textContent = message ?? '';
-      hint.classList.toggle('hidden', !message);
-      hint.classList.toggle('warn', warn);
-    },
+    hint: showHint,
     onLineCreated: (id) => panel.select(id),
     onStateChange: () => {
       if (tool.active()) parking?.cancel();
       toolbar?.refresh();
+      showToolActions();
     },
   });
   const parking: ParkingTool = createParkingTool(view, game, {
-    hint(message, warn = false) {
-      hint.textContent = message ?? '';
-      hint.classList.toggle('hidden', !message);
-      hint.classList.toggle('warn', warn);
-    },
+    hint: showHint,
     toast: (message) => toasts.show(message, '', 5),
-    onStateChange: () => toolbar?.refresh(),
+    onStateChange: () => {
+      toolbar?.refresh();
+      showToolActions();
+    },
   });
+  window.__camera = () => ({ x: view.rig.target.x, z: view.rig.target.z, dist: view.rig.distance() });
   window.__debug = { draftStops: () => tool.draftStops(), frame: (pts) => view.rig.frame(pts) };
 
   const panel = createLinePanel(ui, game, {
-    onSelect: (id) => lines.setSelected(id),
+    onSelect: (id) => {
+      lines.setSelected(id);
+      if (id !== null) nav?.close();
+    },
     onRide: (id) => {
       panel.select(null);
       ride.board(id);
@@ -354,6 +402,7 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
     }
   });
 
+  const nav = createMobileNav(ui, { onOpen: () => panel.select(null) });
   if (notice) toasts.show(notice[0], notice[1], 16);
   // une première partie est accompagnée ; ensuite, le bouton « ? » rejoue le tutoriel
   let tutorial: { stop(): void } | null = null;

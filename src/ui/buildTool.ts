@@ -13,6 +13,17 @@ export interface BuildToolUi {
   onStateChange(): void;
 }
 
+export interface ToolControls {
+  /** un emplacement désigné au doigt attend d'être validé */
+  confirm: boolean;
+  undo: boolean;
+  finish: boolean;
+  /** vrai quand on retouche une ligne existante (on « termine »), faux quand on en trace une (on « annule ») */
+  edit: boolean;
+}
+
+type At = { clientX: number; clientY: number };
+
 export interface BuildTool {
   start(mode: Mode): void;
   startExtend(lineId: number): void;
@@ -23,6 +34,14 @@ export interface BuildTool {
   /** Retirer un arrêt d'une ligne : un clic sur l'arrêt. */
   startRemove(lineId: number): void;
   cancel(): void;
+  /** Ce que les boutons de l'outil peuvent faire à cet instant ; null quand aucun outil n'est en main. */
+  controls(): ToolControls | null;
+  /** Valide l'emplacement désigné au doigt. */
+  confirm(): void;
+  /** Retire le dernier arrêt du tracé en cours. */
+  undo(): void;
+  /** Crée la ligne tracée. */
+  finish(): void;
   active(): Mode | null;
   draftStops(): number;
 }
@@ -54,6 +73,8 @@ export function createBuildTool(view: View, game: Game, lines: LinesView, ui: Bu
   let path: Pt[] = [];
   let hover: Stop | null = null;
   let hoverPath: Pt[] | null = null;
+  /** au doigt, pas de survol : un premier appui montre le prix, le bouton « Valider » construit */
+  let pending: At | null = null;
 
   const instructions = () => {
     if (!mode) return ui.hint(null);
@@ -102,6 +123,7 @@ export function createBuildTool(view: View, game: Game, lines: LinesView, ui: Bu
     path = [];
     hover = null;
     hoverPath = null;
+    pending = null;
     view.canvas.style.cursor = '';
     view.highlightPlace(null);
     redraw();
@@ -119,7 +141,7 @@ export function createBuildTool(view: View, game: Game, lines: LinesView, ui: Bu
   };
 
   /** Arrêt de la ligne en cours de modification le plus proche du pointeur, s'il est à portée. */
-  const stopAt = (e: PointerEvent | MouseEvent): number | null => {
+  const stopAt = (e: At): number | null => {
     const id = moving?.lineId ?? editing?.lineId;
     const line = game.state.lines.find((l) => l.id === id);
     const p = groundPoint(view, e.clientX, e.clientY);
@@ -136,7 +158,7 @@ export function createBuildTool(view: View, game: Game, lines: LinesView, ui: Bu
     return best;
   };
 
-  const snapAt = (e: PointerEvent | MouseEvent): Stop | null => {
+  const snapAt = (e: At): Stop | null => {
     const p = groundPoint(view, e.clientX, e.clientY);
     const stop = p && mode ? game.router.snap(mode, p) : null;
     // la station de métro aimantée sur un lieu : son repère ressort
@@ -146,7 +168,10 @@ export function createBuildTool(view: View, game: Game, lines: LinesView, ui: Bu
   };
 
   view.canvas.addEventListener('pointermove', (e) => {
-    if (!mode || e.buttons !== 0) return;
+    if (e.buttons === 0 && e.pointerType !== 'touch') hoverAt(e);
+  });
+  const hoverAt = (e: At) => {
+    if (!mode) return;
     if (editing) {
       const line = game.state.lines.find((l) => l.id === editing!.lineId);
       if (!line) return reset();
@@ -204,10 +229,21 @@ export function createBuildTool(view: View, game: Game, lines: LinesView, ui: Bu
     }
     if (hover && stops.length) hoverPath = game.router.segment(mode, stops[stops.length - 1], hover);
     redraw();
-  });
+  };
 
   view.canvas.addEventListener('pointerup', (e) => {
     if (!mode || e.button !== 0 || view.rig.dragged()) return;
+    const at = { clientX: e.clientX, clientY: e.clientY };
+    if (e.pointerType === 'touch' && (editing || extending !== null || (moving && moving.index !== null))) {
+      pending = null;
+      hoverAt(at);
+      pending = at;
+      return ui.onStateChange();
+    }
+    clickAt(at);
+  });
+  const clickAt = (e: At) => {
+    if (!mode) return;
     if (editing) {
       const line = game.state.lines.find((l) => l.id === editing!.lineId);
       if (!line) return reset();
@@ -268,7 +304,7 @@ export function createBuildTool(view: View, game: Game, lines: LinesView, ui: Bu
     hoverPath = null;
     redraw();
     instructions();
-  });
+  };
 
   view.canvas.addEventListener('dblclick', () => {
     if (mode && extending === null && !moving && !editing && stops.length >= 2) finish();
@@ -280,13 +316,15 @@ export function createBuildTool(view: View, game: Game, lines: LinesView, ui: Bu
     else if (e.key === 'Enter') {
       if (extending !== null || moving || editing) reset();
       else finish();
-    } else if (e.key === 'Backspace' && extending === null && !moving && !editing && stops.length) {
-      stops = stops.slice(0, -1);
-      path = stops.length > 1 ? (game.router.route(mode, stops)?.path ?? []) : [];
-      redraw();
-      instructions();
-    }
+    } else if (e.key === 'Backspace') undo();
   });
+  const undo = () => {
+    if (!mode || extending !== null || moving || editing || !stops.length) return;
+    stops = stops.slice(0, -1);
+    path = stops.length > 1 ? (game.router.route(mode, stops)?.path ?? []) : [];
+    redraw();
+    instructions();
+  };
 
   const begin = (m: Mode) => {
     reset();
@@ -328,6 +366,19 @@ export function createBuildTool(view: View, game: Game, lines: LinesView, ui: Bu
     startInsert: (lineId) => startEdit(lineId, 'insert'),
     startRemove: (lineId) => startEdit(lineId, 'remove'),
     cancel: reset,
+    controls() {
+      if (!mode) return null;
+      const edit = extending !== null || !!moving || !!editing;
+      return { confirm: pending !== null, undo: !edit && stops.length > 0, finish: !edit && stops.length >= 2, edit };
+    },
+    confirm() {
+      const at = pending;
+      pending = null;
+      if (at) clickAt(at);
+      ui.onStateChange();
+    },
+    undo,
+    finish,
     active: () => mode,
     draftStops: () => stops.length,
   };
