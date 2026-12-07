@@ -2247,16 +2247,160 @@ div.goal {
   box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgba(15, 31, 58, 0.18);
 }
 
+/* fiche de ligne : un bandeau de plaque de ligne, puis les chiffres */
+.line-panel {
+  padding-top: 0;
+}
+
+.line-panel .head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0 -16px 2px;
+  padding: 12px 10px 12px 14px;
+  background: var(--night);
+  color: #fff;
+  border-radius: 12px 12px 0 0;
+}
+
 .line-panel .head b {
   font-family: var(--display);
-  font-size: 22px;
-  letter-spacing: 0.01em;
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
 }
 
 .line-panel .head i {
-  width: 16px;
-  height: 16px;
-  box-shadow: 0 0 0 3px #fff, 0 0 0 4px rgba(15, 31, 58, 0.2);
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  color: #fff;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9);
+}
+
+.line-panel .head i svg {
+  width: 20px;
+  height: 20px;
+}
+
+.line-panel .head button {
+  color: #fff;
+  border-radius: 6px;
+}
+
+.line-panel .head button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow: none;
+}
+
+.line-panel .edit.on {
+  color: var(--signal);
+}
+
+.line-panel .row {
+  align-items: baseline;
+  font-size: 13.5px;
+}
+
+.line-panel .row b {
+  font-family: var(--display);
+  font-size: 18px;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+.line-panel .note {
+  border-radius: 8px;
+  border-left: 4px solid var(--accent);
+  background: #fdecec;
+  color: #a62b30;
+  font-weight: 600;
+}
+
+.vehicles {
+  border-radius: 10px;
+  background: #f1f5fa;
+}
+
+.vehicles span {
+  font-family: var(--display);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.vehicles small {
+  font-family: 'Barlow', system-ui, sans-serif;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.period .track i {
+  border-radius: 2px;
+}
+
+/* repères de la carte : épingles de couleur, pictogramme blanc */
+.places i {
+  width: 26px;
+  height: 26px;
+  color: #fff;
+}
+
+.places i svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2.2;
+}
+
+.places i::before {
+  background: var(--pin, var(--night));
+  box-shadow: 0 2px 6px rgba(15, 31, 58, 0.4), inset 0 0 0 1.5px rgba(255, 255, 255, 0.95);
+}
+
+.places span.strong i::before {
+  box-shadow: 0 3px 10px rgba(15, 31, 58, 0.45), inset 0 0 0 2px #fff, 0 0 0 3px var(--signal);
+}
+
+.places b {
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 1px 3px rgba(15, 31, 58, 0.18);
+  font-size: 11.5px;
+}
+
+.places span.park i::before {
+  background: #0b63ce;
+  box-shadow: 0 2px 6px rgba(15, 31, 58, 0.4), inset 0 0 0 1.5px #fff;
+}
+
+.places span.park.idle i::before {
+  background: #93a1b5;
+}
+
+.places span.park.bad i::before {
+  background: var(--accent);
+}
+
+.places span.hub i {
+  color: var(--ink);
+}
+
+.places span.hub i::before {
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(15, 31, 58, 0.35), inset 0 0 0 2.5px var(--night);
+}
+
+.request {
+  border-radius: 10px;
+}
+
+.request .reward {
+  font-family: var(--display);
+  font-size: 16px;
+  font-weight: 700;
+  color: #b56a00;
 }
 
 .journal .tabs {

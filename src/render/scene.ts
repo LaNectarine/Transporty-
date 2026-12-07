@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PLACE_PIN } from '../ui/icons';
 import type { CityData, Pt } from '../city/types';
 import { createCameraRig, type CameraRig } from './camera';
 import { createCityMesh, PALETTE, raiseBuildings, toWorld } from './cityMesh';
@@ -42,15 +43,12 @@ const SKY = {
   duskBack: new THREE.Color(0xf2a67e),
 };
 
-const PLACE_ICON: Record<string, string> = {
-  gare: '🚉', centre: '⭐', hopital: '🏥', campus: '🎓', stade: '🏟️', commerce: '🛍️', loisirs: '🌳', plage: '🏖️', culture: '🎭', mairie: '🏛️', ecole: '🏫',
-};
-function placeIcon(p: { name: string; kind: string }): string {
-  if (/maritime|port\b/i.test(p.name) && p.kind === 'gare') return '⛴️';
-  if (/a[ée]ro/i.test(p.name)) return '✈️';
-  if (/plage|baie/i.test(p.name)) return '🏖️';
-  if (/aquarium/i.test(p.name)) return '🐠';
-  return PLACE_ICON[p.kind] ?? '📍';
+/** L'épingle d'un lieu : son type, sauf pour un port, un aéroport ou une plage reconnus à leur nom. */
+function placePin(p: { name: string; kind: string }): { color: string; icon: string } {
+  if (/maritime|port\b/i.test(p.name) && (p.kind === 'gare' || p.kind === 'plage')) return PLACE_PIN.port;
+  if (/a[ée]ro/i.test(p.name)) return PLACE_PIN.aeroport;
+  if (/plage|baie/i.test(p.name)) return PLACE_PIN.plage;
+  return PLACE_PIN[p.kind] ?? PLACE_PIN.autre;
 }
 
 export function createView(container: HTMLElement, city: CityData): View {
@@ -105,7 +103,9 @@ export function createView(container: HTMLElement, city: CityData): View {
     // collèges et lycées, nombreux : visibles seulement de près
     if (p.kind === 'ecole') el.className = 'minor';
     const icon = document.createElement('i');
-    icon.textContent = placeIcon(p);
+    const pin = placePin(p);
+    icon.innerHTML = pin.icon;
+    icon.style.setProperty('--pin', pin.color);
     const name = document.createElement('b');
     name.textContent = p.name;
     el.append(icon, name);
