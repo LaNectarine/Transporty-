@@ -25,6 +25,8 @@ export interface View {
   highlightPlace(index: number | null): void;
   /** Les repères des parkings relais ; `ghost` et `bad` servent à l'aperçu de l'outil. */
   setParkings(list: readonly { x: number; y: number; state: 'on' | 'idle' | 'ghost' | 'bad' }[]): void;
+  /** Les repères des correspondances entre lignes. */
+  setHubs(list: readonly { x: number; y: number; label: string }[]): void;
 }
 
 const SKY = {
@@ -111,7 +113,23 @@ export function createView(container: HTMLElement, city: CityData): View {
     return { el, pos: toWorld([p.x, p.y] as Pt, 0), minor: p.kind === 'ecole' };
   });
   let strongPlace: number | null = null;
-  let parks: { el: HTMLElement; pos: THREE.Vector3 }[] = [];
+  // repères posés par le jeu (parkings relais, correspondances), par famille
+  const pins = new Map<string, { el: HTMLElement; pos: THREE.Vector3 }[]>();
+  const setPins = (family: string, list: { x: number; y: number; cls: string; icon: string; label: string }[]) => {
+    for (const p of pins.get(family) ?? []) p.el.remove();
+    pins.set(family, list.map((k) => {
+      const el = document.createElement('span');
+      el.className = k.cls;
+      el.style.display = 'none';
+      const icon = document.createElement('i');
+      icon.textContent = k.icon;
+      const name = document.createElement('b');
+      name.textContent = k.label;
+      el.append(icon, name);
+      placeLayer.appendChild(el);
+      return { el, pos: toWorld([k.x, k.y] as Pt, 0) };
+    }));
+  };
 
   const resize = () => {
     const w = container.clientWidth;
@@ -185,7 +203,7 @@ export function createView(container: HTMLElement, city: CityData): View {
     {
       const w = canvas.clientWidth;
       const h = canvas.clientHeight;
-      for (const p of parks) {
+      for (const p of [...pins.values()].flat()) {
         projected.copy(p.pos).project(rig.camera);
         const visible = projected.z < 1 && Math.abs(projected.x) < 1.05 && Math.abs(projected.y) < 1.05;
         p.el.style.display = visible ? '' : 'none';
@@ -207,19 +225,10 @@ export function createView(container: HTMLElement, city: CityData): View {
     city,
     onFrame: (cb) => void callbacks.push(cb),
     setParkings(list) {
-      for (const p of parks) p.el.remove();
-      parks = list.map((k) => {
-        const el = document.createElement('span');
-        el.className = `park ${k.state}`;
-        el.style.display = 'none';
-        const icon = document.createElement('i');
-        icon.textContent = 'P';
-        const name = document.createElement('b');
-        name.textContent = k.state === 'idle' ? 'Parking relais · sans arrêt' : 'Parking relais';
-        el.append(icon, name);
-        placeLayer.appendChild(el);
-        return { el, pos: toWorld([k.x, k.y] as Pt, 0) };
-      });
+      setPins('park', list.map((k) => ({ x: k.x, y: k.y, cls: `park ${k.state}`, icon: 'P', label: k.state === 'idle' ? 'Parking relais · sans arrêt' : 'Parking relais' })));
+    },
+    setHubs(list) {
+      setPins('hub', list.map((k) => ({ x: k.x, y: k.y, cls: 'hub', icon: '⇄', label: k.label })));
     },
     highlightPlace(index) {
       if (index === strongPlace) return;

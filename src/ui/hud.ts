@@ -3,7 +3,7 @@ import { monthlyBalance } from '../sim/economy';
 import { dateLabel, type Game, type Speed } from '../sim/game';
 import { el, euros, int, percent, signedEuros } from './dom';
 
-export function createHud(parent: HTMLElement, game: Game): { refresh(): void; frame(): void } {
+export function createHud(parent: HTMLElement, game: Game): { refresh(): void; frame(): void; moment(text: string, title: string): void } {
   const hud = el('div', 'hud panel');
   const stat = (label: string, id: string) => {
     const box = el('div', 'stat');
@@ -31,7 +31,8 @@ export function createHud(parent: HTMLElement, game: Game): { refresh(): void; f
   const bar = el('div', 'month-bar');
   const fill = el('i');
   bar.appendChild(fill);
-  date.append(dateText, bar);
+  const momentText = el('small', 'moment', '', { id: 'hud-moment' });
+  date.append(dateText, bar, momentText);
   hud.appendChild(date);
 
   const speeds = el('div', 'speeds');
@@ -90,5 +91,14 @@ export function createHud(parent: HTMLElement, game: Game): { refresh(): void; f
   game.on(refresh);
   refresh();
 
-  return { refresh, frame: () => void (fill.style.width = `${game.state.monthProgress * 100}%`) };
+  return {
+    refresh,
+    frame: () => void (fill.style.width = `${game.state.monthProgress * 100}%`),
+    moment(text, title) {
+      if (momentText.textContent !== text) {
+        momentText.textContent = text;
+        momentText.title = title;
+      }
+    },
+  };
 }

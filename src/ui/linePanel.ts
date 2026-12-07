@@ -1,10 +1,15 @@
 import { BALANCE } from '../sim/balance';
 import { refund } from '../sim/economy';
-import { LINE_COLORS, type Game } from '../sim/game';
+import { LINE_COLORS, dateLabel, type Game } from '../sim/game';
 import type { Mode } from '../sim/types';
 import { createConfirm } from './confirm';
 import { diagnose } from './diagnosis';
-import { el, euros, int, signedEuros } from './dom';
+import { el, euros, int, percent, signedEuros } from './dom';
+import { lineChart } from './lineChart';
+import { transfersOf } from '../sim/transfers';
+import { PERIOD_IDS, type PeriodId } from '../sim/types';
+
+const PERIOD_NAME: Record<PeriodId, string> = { peak: 'Pointe', day: 'Journée', off: 'Soir, week-end' };
 import { MODE_LABEL, groupLines, shortName } from './lineGroups';
 import { UPGRADE_IDS, lineTraits, upgradeCost, upgradeInfo } from '../sim/upgrades';
 
@@ -185,6 +190,7 @@ export function createLinePanel(
         money(`Frais de structure (${game.state.lines.length} lignes)`, -d.overhead);
         box.lastElementChild!.setAttribute('title', 'Plus le réseau compte de lignes, plus chacune coûte à organiser : dépôts, régulation, personnel. Quelques lignes fortes valent mieux que beaucoup de petites.');
       }
+      box.appendChild(lineChart(game.state.history?.[line.id] ?? [], (back) => dateLabel(Math.max(0, game.state.month - 1 - back)).replace(', an ', ' an ')));
       if (d.issues.length === 0) box.appendChild(el('p', 'fine', loss ? 'Rien de particulier à signaler.' : 'Rien à signaler : la ligne est bien réglée.'));
       for (const issue of d.issues) {
         const item = el('p', 'issue');
@@ -194,11 +200,31 @@ export function createLinePanel(
       panel.appendChild(box);
     }
     row('Longueur', `${(line.lengthM / 1000).toFixed(1).replace('.', ',')} km · ${line.stops.length} arrêts`);
+    // la journée de la ligne : où elle déborde, où elle roule à vide
+    const day = el('div', 'periods', '', { title: 'Remplissage de la ligne selon le moment : une ligne sature d’abord aux heures de pointe.' });
+    for (const id of PERIOD_IDS) {
+      const p = stats.periods[id];
+      const fill = p.capacity > 0 ? p.demand / p.capacity : 0;
+      const item = el('div', `period${fill > 1 ? ' full' : ''}`, '', { 'data-period': id });
+      const gauge = el('i');
+      gauge.style.width = `${Math.min(100, fill * 100)}%`;
+      const track = el('span', 'track');
+      track.appendChild(gauge);
+      item.append(el('span', 'name', PERIOD_NAME[id]), track, el('b', '', fill > 1 ? 'pleine' : percent(fill)));
+      day.appendChild(item);
+    }
+    panel.appendChild(day);
+    const links = transfersOf(game.state.lines, line);
+    if (links.length > 0) {
+      row('Correspondances', stats.transferRiders >= 1 ? `+${int(stats.transferRiders)} voy. / mois` : 'sans effet pour l’instant');
+      panel.lastElementChild!.setAttribute('title', `En correspondance avec ${links.map((l) => l.name).join(', ')} : leurs destinations deviennent accessibles depuis cette ligne.`);
+      panel.appendChild(el('p', 'links', `⇄ ${links.map((l) => l.name).join(' · ')}`));
+    }
     if (stats.parkingPop > 0) row('Parking relais', `${int(stats.parkingPop)} automobilistes à portée`);
     if (stats.saturated) {
       const maxed = line.vehicles >= BALANCE.modes[line.mode].maxVehicles;
       const longer = !line.upgrades?.includes('long');
-      panel.appendChild(el('p', 'note', maxed ? (longer ? `Ligne saturée, et au maximum de véhicules : passez aux ${upgradeInfo(line.mode, 'long').name.toLowerCase()}, ci-dessous.` : 'Ligne saturée, et au maximum de véhicules : un mode plus lourd soulagerait ce trajet.') : 'Ligne saturée — ajoutez des véhicules.'));
+      panel.appendChild(el('p', 'note', maxed ? (longer ? `Ligne saturée, et au maximum de véhicules : passez aux ${upgradeInfo(line.mode, 'long').name.toLowerCase()}, ci-dessous.` : 'Ligne saturée, et au maximum de véhicules : un mode plus lourd soulagerait ce trajet.') : 'Ligne saturée aux heures de pointe — ajoutez des véhicules.'));
     }
 
     const price = lineTraits(line).costVehicle;

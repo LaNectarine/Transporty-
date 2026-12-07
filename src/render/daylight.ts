@@ -22,3 +22,19 @@ export function skyAt(t: number): Sky {
   const night = smooth(0.6, 0.72, x) * (1 - smooth(0.9, 1, x));
   return { night, dusk: 4 * night * (1 - night) };
 }
+
+const WEEK = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+
+/**
+ * Le moment de la semaine à l'horloge du décor (en journées écoulées) : il dit quelle part de la
+ * journée d'une ligne on est en train de regarder — pointe, journée, soir ou week-end.
+ */
+export function momentAt(days: number): { period: 'peak' | 'day' | 'off'; label: string } {
+  const day = WEEK[((Math.floor(days) % 7) + 7) % 7];
+  const t = ((days % 1) + 1) % 1;
+  if (day === 'Samedi' || day === 'Dimanche') return { period: 'off', label: `🎈 ${day} · week-end` };
+  if (t < 0.12) return { period: 'peak', label: `🌅 ${day} · pointe du matin` };
+  if (t < 0.42) return { period: 'day', label: `☀️ ${day} · journée` };
+  if (t < 0.58) return { period: 'peak', label: `🌇 ${day} · pointe du soir` };
+  return { period: 'off', label: `🌙 ${day} · soirée` };
+}

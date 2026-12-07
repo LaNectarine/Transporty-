@@ -26,6 +26,14 @@ export interface Line {
   upgrades?: ('lane' | 'long' | 'night' | 'comfort')[];
 }
 
+export type PeriodId = 'peak' | 'day' | 'off';
+export const PERIOD_IDS: PeriodId[] = ['peak', 'day', 'off'];
+export interface PeriodStats {
+  demand: number;
+  capacity: number;
+  riders: number;
+}
+
 export interface LineStats {
   demand: number;
   capacity: number;
@@ -40,6 +48,10 @@ export interface LineStats {
   upkeep: number;
   /** automobilistes amenés par les parkings relais reliés à la ligne */
   parkingPop: number;
+  /** la journée de la ligne : pointe, journée, soirs et week-ends */
+  periods: Record<PeriodId, PeriodStats>;
+  /** voyageurs gagnés grâce aux correspondances avec les autres lignes */
+  transferRiders: number;
   /** part de l'entretien due aux frais de structure du réseau */
   overhead: number;
 }

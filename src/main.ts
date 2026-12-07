@@ -14,7 +14,7 @@ import { showEnding } from './ui/ending';
 import { loadPrefs, savePrefs } from './ui/prefs';
 import { createSound } from './ui/sound';
 import { createOverlays } from './render/overlays';
-import { DAY_SECONDS, skyAt } from './render/daylight';
+import { DAY_SECONDS, momentAt, skyAt } from './render/daylight';
 import { createOpeningEffect } from './render/openingEffect';
 import { createRequestMarkers } from './render/requestMarkers';
 import { createTransitView } from './render/transitView';
@@ -30,6 +30,7 @@ import { createHud } from './ui/hud';
 import { createJournal } from './ui/journal';
 import { createLinePanel } from './ui/linePanel';
 import { createParkingTool, type ParkingTool } from './ui/parkingTool';
+import { transferHubs } from './sim/transfers';
 import { createToasts } from './ui/toasts';
 import { createToolbar } from './ui/toolbar';
 
@@ -141,6 +142,22 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
         }
       : undefined,
   });
+
+  // correspondances : un repère là où deux lignes se croisent
+  let hubKey = '';
+  const showHubs = () => {
+    const hubs = transferHubs(game.state.lines);
+    const name = (id: number) => game.state.lines.find((l) => l.id === id)?.name ?? '';
+    const list = hubs.map((h) => ({ x: h.x, y: h.y, label: h.lineIds.map(name).join(' ⇄ ') }));
+    const key = JSON.stringify(list);
+    if (key === hubKey) return;
+    hubKey = key;
+    view.setHubs(list);
+  };
+  game.on((e) => {
+    if (e.type === 'changed') showHubs();
+  });
+  showHubs();
 
   createOpeningEffect(view, game);
 
@@ -323,6 +340,10 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
     hud.frame();
     // la journée avance avec le temps du jeu ; sans le cycle, il fait toujours jour
     dayClock += Math.min(dt, 0.25) * game.state.speed;
+    hud.moment(
+      momentAt(dayClock / DAY_SECONDS).label,
+      'Le moment de la semaine : les lignes saturent d’abord aux heures de pointe, et roulent plus légères le soir et le week-end.',
+    );
     const posed = photo.time();
     const sky = posed !== null ? skyAt(posed) : prefs.cycle ? skyAt(dayClock / DAY_SECONDS) : { night: 0, dusk: 0 };
     if (Math.abs(sky.night - shownNight) > 0.002 || (sky.night === 0 && shownNight !== 0)) {

@@ -31,7 +31,7 @@ describe('améliorations de ligne', () => {
   it('sans amélioration, une ligne vaut exactement son mode', () => {
     const m = BALANCE.modes.bus;
     expect(lineTraits(line(1))).toEqual({
-      speedKmh: m.speedKmh, capacity: m.capacity, upkeepVehicle: m.upkeepVehicle, costVehicle: m.costVehicle, appeal: m.appeal, demand: 1,
+      speedKmh: m.speedKmh, capacity: m.capacity, upkeepVehicle: m.upkeepVehicle, costVehicle: m.costVehicle, appeal: m.appeal, demand: 1, offDemand: 1, offCapacity: 1,
     });
   });
 
@@ -58,6 +58,11 @@ describe('améliorations de ligne', () => {
     const plain = computeStats(c, [line(1)]).perLine.get(1)!;
     expect(computeStats(c, [line(1, ['night'])]).perLine.get(1)!.demand).toBeCloseTo(plain.demand * u.night.demand);
     expect(computeStats(c, [line(1, ['comfort'])]).perLine.get(1)!.demand).toBeCloseTo(plain.demand * u.comfort.demand);
+    // le service de nuit n'ajoute ses voyageurs que le soir et le week-end, avec les places qui vont avec
+    const night = computeStats(c, [line(1, ['night'])]).perLine.get(1)!;
+    expect(night.periods.peak.demand).toBeCloseTo(plain.periods.peak.demand);
+    expect(night.periods.off.demand).toBeGreaterThan(plain.periods.off.demand * 1.5);
+    expect(night.periods.off.capacity).toBeCloseTo(plain.periods.off.capacity * u.night.offCapacity);
     const shared = computeStats(c, [line(1, ['comfort']), line(2)]);
     expect(shared.perLine.get(1)!.popCaptured).toBeGreaterThan(shared.perLine.get(2)!.popCaptured);
   });

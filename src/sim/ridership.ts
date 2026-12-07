@@ -1,7 +1,7 @@
 import type { CityData } from '../city/types';
 import { BALANCE } from './balance';
 import { lineCells } from './coverage';
-import type { Line, LineStats } from './types';
+import { PERIOD_IDS, type Line, type LineStats, type PeriodId, type PeriodStats } from './types';
 import { lineTraits } from './upgrades';
 
 export interface NetworkStats {
@@ -90,17 +90,36 @@ export function computeStats(
     const festive =
       !!event && l.stops.some((s) => Math.hypot(s.x - event.x, s.y - event.y) <= BALANCE.events.radiusM);
     const t = traits[i];
-    const demand = pop[i] * BALANCE.tripsPerResident * destFactor * m.speedFactor * t.demand * boost * (festive ? BALANCE.events.boost : 1);
+    const perDest = pop[i] * BALANCE.tripsPerResident * m.speedFactor * t.demand * boost * (festive ? BALANCE.events.boost : 1);
     const lengthKm = Math.max(0.1, l.lengthM / 1000);
-    const capacity =
+    const fullCapacity =
       (l.vehicles * t.capacity * BALANCE.turnover * BALANCE.serviceHoursPerMonth * t.speedKmh) / (2 * lengthKm);
-    const riders = Math.min(demand, capacity);
+    // la journée : chaque moment a sa part de la demande et sa part des places
+    const periods = {} as Record<PeriodId, PeriodStats>;
+    let demand = 0;
+    let riders = 0;
+    let capacity = 0;
+    let alone = 0;
+    const aloneFactor = Math.min(1, ownDest[i] * BALANCE.destGain);
+    for (const id of PERIOD_IDS) {
+      const p = BALANCE.periods[id];
+      const weight = p.demand * (id === 'off' ? t.offDemand : 1);
+      const d = perDest * destFactor * weight;
+      const c = fullCapacity * p.capacity * (id === 'off' ? t.offCapacity : 1);
+      periods[id] = { demand: d, capacity: c, riders: Math.min(d, c) };
+      demand += d;
+      capacity += c;
+      riders += Math.min(d, c);
+      alone += Math.min(perDest * aloneFactor * weight, c);
+    }
     totalRiders += riders;
     perLine.set(l.id, {
       demand,
       capacity,
       riders,
-      saturated: demand > capacity,
+      saturated: periods.peak.demand > periods.peak.capacity,
+      periods,
+      transferRiders: Math.max(0, riders - alone),
       popCaptured: pop[i],
       popAround: around[i],
       parkingPop: parked[i],

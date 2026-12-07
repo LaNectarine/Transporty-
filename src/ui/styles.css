@@ -1720,3 +1720,146 @@ div.goal {
 .places span.park.ghost b {
   display: none;
 }
+
+/* correspondances : une petite pastille là où deux lignes se croisent */
+.places span.hub i {
+  width: 18px;
+  height: 18px;
+  margin-bottom: 0;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.places span.hub {
+  translate: 0 9px;
+}
+
+.places span.hub i::before {
+  border-radius: 50%;
+  rotate: none;
+  background: #fffaf3;
+  box-shadow: 0 1px 4px rgba(90, 60, 40, 0.3), inset 0 0 0 2px var(--ink-soft);
+}
+
+.places span.hub b {
+  font-size: 10px;
+}
+
+/* la journée d'une ligne */
+.periods {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 8px;
+}
+
+.period {
+  display: grid;
+  grid-template-columns: 92px 1fr 46px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.period .name {
+  color: var(--ink-soft);
+}
+
+.period .track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.period .track i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--mint);
+}
+
+.period.full .track i {
+  background: var(--accent);
+}
+
+.period b {
+  text-align: right;
+  font-weight: 700;
+}
+
+.period.full b {
+  color: #c2553f;
+}
+
+.line-panel .links {
+  margin: -2px 0 6px;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+/* recettes et coûts d'une ligne, mois par mois */
+.chart {
+  margin: 8px 0;
+}
+
+.chart .legend {
+  display: flex;
+  gap: 12px;
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+.chart .legend i {
+  display: inline-block;
+  width: 10px;
+  height: 3px;
+  margin-right: 5px;
+  border-radius: 2px;
+  vertical-align: middle;
+}
+
+.chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: none;
+}
+
+.chart .axis {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.chart .cross {
+  stroke: var(--ink-soft);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+
+.chart .tick {
+  font-size: 9px;
+  fill: var(--ink-soft);
+}
+
+.chart .tip {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+.chart .tip b {
+  color: var(--ink);
+}
+
+.chart .tip b.low {
+  color: #c2553f;
+}
+
+.hud .date .moment {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}

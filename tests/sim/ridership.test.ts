@@ -65,6 +65,28 @@ describe('fréquentation', () => {
     const far = line('bus', [{ x: 1325, y: 125 }, { x: 3125, y: 125 }]);
     expect(computeStats(city, [a, near]).perLine.get(a.id)!.demand).toBeGreaterThan(alone * 1.5);
     expect(computeStats(city, [a, far]).perLine.get(a.id)!.demand).toBeCloseTo(alone, 6);
+    // ce que la correspondance rapporte est compté à part
+    const linked = computeStats(city, [a, near]).perLine.get(a.id)!;
+    expect(linked.transferRiders).toBeCloseTo(linked.riders - alone, 6);
+    expect(computeStats(city, [a, far]).perLine.get(a.id)!.transferRiders).toBe(0);
+  });
+
+  it('sature d’abord aux heures de pointe, quand la ligne a encore de la place le reste du temps', () => {
+    const l = line('bus', [{ x: 125, y: 125 }, { x: 1125, y: 125 }], 1);
+    const m = BALANCE.modes.bus;
+    const capacity = (m.capacity * BALANCE.turnover * BALANCE.serviceHoursPerMonth * m.speedKmh) / 2;
+    // une demande à 95 % de la capacité : seule la pointe déborde
+    const perPop = BALANCE.tripsPerResident * Math.min(1, 0.5 * BALANCE.destGain);
+    const s = computeStats(strip({ 0: 0.5 }, (capacity * 0.95) / perPop), [l]).perLine.get(l.id)!;
+    expect(s.demand).toBeCloseTo(capacity * 0.95, 3);
+    expect(s.saturated).toBe(true);
+    expect(s.periods.peak.riders).toBeCloseTo(s.periods.peak.capacity, 6);
+    expect(s.periods.day.riders).toBeCloseTo(s.periods.day.demand, 6);
+    expect(s.periods.off.riders).toBeCloseTo(s.periods.off.demand, 6);
+    expect(s.riders).toBeLessThan(s.demand);
+    const P = BALANCE.periods;
+    expect(P.peak.demand + P.day.demand + P.off.demand).toBeCloseTo(1);
+    expect(P.peak.capacity + P.day.capacity + P.off.capacity).toBeCloseTo(1);
   });
 
   it('plafonne la fréquentation à la capacité et signale la saturation', () => {

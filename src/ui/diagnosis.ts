@@ -33,7 +33,9 @@ export function diagnose(line: Line, st: LineStats, free: boolean): Diagnosis {
   const share = (v: number) => (v > 0 && v < 0.01 ? 'moins de 1 %' : percent(v));
 
   // véhicules en trop
-  const needed = Math.max(1, Math.ceil(st.demand / perVehicle));
+  // il faut assez de véhicules pour l'heure de pointe, la plus chargée
+  const peak = st.periods.peak;
+  const needed = Math.max(1, Math.ceil(peak.capacity > 0 ? (peak.demand / peak.capacity) * line.vehicles - 1e-9 : 1));
   const fill = st.capacity > 0 ? st.riders / st.capacity : 0;
   if (needed < line.vehicles) {
     const saved = (line.vehicles - needed) * traits.upkeepVehicle;
@@ -52,7 +54,7 @@ export function diagnose(line: Line, st: LineStats, free: boolean): Diagnosis {
 
   // voyageurs laissés à quai
   if (st.saturated) {
-    const left = st.demand - st.capacity;
+    const left = st.demand - st.riders;
     const gain = Math.min(left, perVehicle) * perRider - traits.upkeepVehicle;
     const full = line.vehicles >= m.maxVehicles;
     const heavier = line.mode === 'bus' ? 'un tram' : line.mode === 'tram' ? 'un métro' : 'une seconde ligne';
@@ -60,7 +62,7 @@ export function diagnose(line: Line, st: LineStats, free: boolean): Diagnosis {
       weight: Math.max(0, gain),
       title: 'Ligne saturée',
       text:
-        `${int(left)} voyageurs par mois restent à quai. ` +
+        `${int(left)} voyageurs par mois restent à quai aux heures de pointe. ` +
         (full
           ? line.upgrades?.includes('long')
             ? `La ligne a déjà ses ${m.maxVehicles} véhicules, le maximum : sur ce trajet, il faut ${heavier}.`

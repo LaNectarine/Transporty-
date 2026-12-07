@@ -63,6 +63,8 @@ export interface Balance {
    * parkings relais, à l'entrée de la ville : chacun amène `pop` automobilistes aux lignes qui ont un arrêt
    * à moins de `linkM` ; il se pose à moins de `edgeM` du bord de la carte, à `gapM` au moins d'un autre
    */
+  /** La journée d'une ligne : part des voyageurs et part des places offertes à chaque moment. */
+  periods: Record<'peak' | 'day' | 'off', { capacity: number; demand: number }>;
   parking: { cost: number; upkeep: number; pop: number; edgeM: number; linkM: number; gapM: number; max: number };
   /** améliorations de ligne : effets (multiplicateurs) et prix */
   upgrades: {
@@ -71,7 +73,7 @@ export interface Balance {
     /** véhicules longs : prix en part du prix des véhicules de la ligne */
     long: { capacity: number; upkeep: number; cost: number };
     /** service de nuit : prix en part du prix d'un véhicule */
-    night: { demand: number; upkeep: number; cost: number };
+    night: { demand: number; upkeep: number; cost: number; offCapacity: number };
     /** arrêts confortables : prix en part du prix des arrêts de la ligne */
     comfort: { appeal: number; demand: number; cost: number };
   };
@@ -153,11 +155,18 @@ export const BALANCE: Balance = {
   growthRise: 2,
   voiceEveryMonths: 3,
   duel: { stopGapM: { bus: 350, boat: 2000, tram: 500, metro: 800, rer: 2000 }, districtRadiusM: 400, bonus: 50000 },
+  // La journée d'une ligne : chaque moment a sa part des voyageurs et sa part des places offertes.
+  // Les heures de pointe concentrent la demande plus que les places : c'est là qu'une ligne sature d'abord.
+  periods: {
+    peak: { capacity: 0.35, demand: 0.4 },
+    day: { capacity: 0.45, demand: 0.45 },
+    off: { capacity: 0.2, demand: 0.15 },
+  },
   parking: { cost: 120_000, upkeep: 1_500, pop: 6_000, edgeM: 1500, linkM: 300, gapM: 1200, max: 6 },
   upgrades: {
     lane: { speed: 1.25, demand: 1.08, cost: { bus: [30_000, 6_000], boat: [60_000, 4_000], tram: [90_000, 18_000], metro: [250_000, 40_000], rer: [250_000, 25_000] } },
     long: { capacity: 1.4, upkeep: 1.15, cost: 0.4 },
-    night: { demand: 1.12, upkeep: 1.12, cost: 0.5 },
+    night: { demand: 1.12, upkeep: 1.12, cost: 0.5, offCapacity: 1.5 },
     comfort: { appeal: 1.3, demand: 1.05, cost: 0.5 },
   },
   requests: {

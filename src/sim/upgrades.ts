@@ -16,8 +16,12 @@ export interface LineTraits {
   upkeepVehicle: number;
   costVehicle: number;
   appeal: number;
-  /** multiplicateur de la demande */
+  /** multiplicateur de la demande, à toute heure */
   demand: number;
+  /** multiplicateur de la demande des soirs et week-ends (service de nuit) */
+  offDemand: number;
+  /** multiplicateur des places offertes les soirs et week-ends */
+  offCapacity: number;
 }
 
 export function lineTraits(line: Upgradable): LineTraits {
@@ -33,7 +37,10 @@ export function lineTraits(line: Upgradable): LineTraits {
     upkeepVehicle: m.upkeepVehicle * (long ? u.long.upkeep : 1) * (night ? u.night.upkeep : 1),
     costVehicle: m.costVehicle * (long ? 1 + u.long.cost : 1),
     appeal: m.appeal * (comfort ? u.comfort.appeal : 1),
-    demand: (lane ? u.lane.demand : 1) * (night ? u.night.demand : 1) * (comfort ? u.comfort.demand : 1),
+    demand: (lane ? u.lane.demand : 1) * (comfort ? u.comfort.demand : 1),
+    // le service de nuit ajoute ses voyageurs le soir et le week-end : la même hausse au total, concentrée là
+    offCapacity: night ? u.night.offCapacity : 1,
+    offDemand: night ? 1 + (u.night.demand - 1) / BALANCE.periods.off.demand : 1,
   };
 }
 
@@ -74,7 +81,7 @@ export function upgradeInfo(mode: Mode, id: UpgradeId): UpgradeInfo {
     return { id, icon: '🚃', name, text: `+${pct(u.long.capacity)} de places, +${pct(u.long.upkeep)} d'entretien. Prochains ${vehicles} ${pct(1 + u.long.cost)} plus chers.` };
   }
   if (id === 'night') {
-    return { id, icon: '🌙', name: 'Service de nuit', text: `+${pct(u.night.demand)} de voyageurs, +${pct(u.night.upkeep)} d'entretien des ${vehicles}.` };
+    return { id, icon: '🌙', name: 'Service de nuit', text: `+${pct(u.night.demand)} de voyageurs, tous le soir et le week-end ; +${pct(u.night.upkeep)} d'entretien des ${vehicles}.` };
   }
   const name = mode === 'boat' ? 'Pontons abrités' : mode === 'bus' ? 'Abris confortables' : 'Stations confortables';
   return { id, icon: '🪑', name, text: `+${pct(u.comfort.demand)} de voyageurs ; attire ${pct(u.comfort.appeal)} de plus face aux autres lignes.` };

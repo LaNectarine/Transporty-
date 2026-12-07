@@ -41,6 +41,8 @@ export interface GameState {
   /** identifiants des succès obtenus, et petits compteurs qui les nourrissent */
   achievements: string[];
   tally: Tally;
+  /** recettes et coûts de chaque ligne sur les douze derniers mois : [recettes, coûts] par mois */
+  history?: Record<number, [number, number][]>;
   /** parkings relais posés à l'entrée de la ville */
   parkings?: Stop[];
 }
@@ -332,6 +334,12 @@ export class Game {
     s.month += 1;
     const balance = monthlyBalance(this.stats);
     s.money += balance.net;
+    const history = (s.history ??= {});
+    for (const [id, st] of this.stats.perLine) {
+      const h = (history[id] ??= []);
+      h.push([Math.round(st.revenue), Math.round(st.upkeep)]);
+      if (h.length > 12) h.shift();
+    }
     this.emit({ type: 'month', net: balance.net });
 
     for (const mode of cityModes(this.city)) {
@@ -669,6 +677,7 @@ export class Game {
     if (!line) return { ok: false, reason: 'invalid' };
     this.state.money += refund(line);
     this.state.lines.splice(this.state.lines.indexOf(line), 1);
+    if (this.state.history) delete this.state.history[lineId];
     this.networkChanged();
     return { ok: true };
   }
