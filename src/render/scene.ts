@@ -28,6 +28,10 @@ export interface View {
   setParkings(list: readonly { x: number; y: number; state: 'on' | 'idle' | 'ghost' | 'bad' }[]): void;
   /** Les repères des correspondances entre lignes. */
   setHubs(list: readonly { x: number; y: number; label: string }[]): void;
+  /** Les pôles d'activité, montrés avec le calque des destinations : leur poids et s'ils sont desservis. */
+  setPoles(list: readonly { x: number; y: number; share: string; label: string; title: string; state: 'served' | 'partial' | 'missed' }[]): void;
+  /** Masque les repères des lieux, quand les pôles d'activité prennent leur place. */
+  setPlacesHidden(hidden: boolean): void;
 }
 
 const SKY = {
@@ -115,12 +119,13 @@ export function createView(container: HTMLElement, city: CityData): View {
   let strongPlace: number | null = null;
   // repères posés par le jeu (parkings relais, correspondances), par famille
   const pins = new Map<string, { el: HTMLElement; pos: THREE.Vector3 }[]>();
-  const setPins = (family: string, list: { x: number; y: number; cls: string; icon: string; label: string }[]) => {
+  const setPins = (family: string, list: { x: number; y: number; cls: string; icon: string; label: string; title?: string }[]) => {
     for (const p of pins.get(family) ?? []) p.el.remove();
     pins.set(family, list.map((k) => {
       const el = document.createElement('span');
       el.className = k.cls;
       el.style.display = 'none';
+      if (k.title) el.title = k.title;
       const icon = document.createElement('i');
       icon.textContent = k.icon;
       const name = document.createElement('b');
@@ -227,6 +232,10 @@ export function createView(container: HTMLElement, city: CityData): View {
     setParkings(list) {
       setPins('park', list.map((k) => ({ x: k.x, y: k.y, cls: `park ${k.state}`, icon: 'P', label: k.state === 'idle' ? 'Parking relais · sans arrêt' : 'Parking relais' })));
     },
+    setPoles(list) {
+      setPins('pole', list.map((k) => ({ x: k.x, y: k.y, cls: `pole ${k.state}`, icon: k.share, label: k.label, title: k.title })));
+    },
+    setPlacesHidden: (hidden) => void placeLayer.classList.toggle('poles-only', hidden),
     setHubs(list) {
       setPins('hub', list.map((k) => ({ x: k.x, y: k.y, cls: 'hub', icon: '⇄', label: k.label })));
     },

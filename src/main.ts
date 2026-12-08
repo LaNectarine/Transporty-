@@ -114,6 +114,16 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
 
   const lines = createLinesView(view, game);
   const overlays = createOverlays(view, game.city, game);
+  // légende des pôles d'activité, visible avec le calque des destinations
+  const poleLegend = el('div', 'pole-legend panel hidden');
+  poleLegend.appendChild(el('b', '', 'Pôles d’activité'));
+  poleLegend.appendChild(el('span', '', 'part des destinations de la ville'));
+  for (const [cls, text] of [['missed', 'à desservir'], ['partial', 'en partie'], ['served', 'desservi']]) {
+    const item = el('span');
+    item.append(el('i', cls), document.createTextNode(text));
+    poleLegend.appendChild(item);
+  }
+  ui.appendChild(poleLegend);
   // les immeubles montent là où la ville a grandi
   const showGrowth = () => {
     const base = city.grid.pop;
@@ -183,6 +193,7 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
     activeMode: () => tool.active(),
     onOverlay: (o) => {
       overlays.set(o);
+      poleLegend.classList.toggle('hidden', o !== 'destinations');
       toolbar.refresh();
     },
     overlay: () => overlays.current(),

@@ -2595,6 +2595,114 @@ button.city.active small {
   background: rgba(15, 31, 58, 0.45);
 }
 
+/* pôles d'activité, avec le calque des destinations : leur part des destinations de la ville */
+.places span.pole {
+  z-index: 2;
+}
+
+.places span.pole i {
+  width: auto;
+  min-width: 44px;
+  height: 26px;
+  padding: 0 8px;
+  margin-bottom: 7px;
+  font-family: var(--display);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  color: #fff;
+}
+
+.places span.pole i::before {
+  rotate: none;
+  border-radius: 6px;
+  background: #5e3ed2;
+  box-shadow: 0 2px 8px rgba(15, 31, 58, 0.45), inset 0 0 0 1.5px #fff;
+}
+
+.places span.pole i::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  translate: -50% 0;
+  border: 6px solid transparent;
+  border-bottom: 0;
+  border-top-color: #5e3ed2;
+}
+
+.places span.pole.served i::before {
+  background: var(--mint);
+}
+
+.places span.pole.served i::after {
+  border-top-color: var(--mint);
+}
+
+.places span.pole.partial i::before {
+  background: #f08c00;
+}
+
+.places span.pole.partial i::after {
+  border-top-color: #f08c00;
+}
+
+.places span.pole b {
+  display: block;
+  font-size: 12px;
+}
+
+.places.poles-only > span:not(.pole):not(.hub):not(.park) {
+  visibility: hidden;
+}
+
+.pole-legend {
+  position: absolute;
+  left: 50%;
+  bottom: 96px;
+  translate: -50% 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px 14px;
+  max-width: calc(100% - 32px);
+  box-sizing: border-box;
+  padding: 8px 14px;
+  font-size: 13px;
+  pointer-events: none;
+}
+
+.pole-legend b {
+  font-family: var(--display);
+  font-size: 15px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.pole-legend i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 5px;
+  border-radius: 3px;
+  vertical-align: -1px;
+  background: #5e3ed2;
+}
+
+.pole-legend i.served {
+  background: var(--mint);
+}
+
+.pole-legend i.partial {
+  background: #f08c00;
+}
+
+.ui.tooling .pole-legend {
+  display: none;
+}
+
 /* pictogrammes dans le texte */
 .picto {
   display: inline-grid;
@@ -2715,6 +2823,11 @@ button {
 }
 
 @media (max-width: 760px), (max-height: 520px) {
+  .pole-legend {
+    bottom: calc(var(--bar-h, 84px) + 12px);
+    font-size: 12px;
+  }
+
   .ui {
     --hud-h: 100px;
     --bar-h: 64px;
