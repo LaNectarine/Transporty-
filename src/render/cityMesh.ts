@@ -207,9 +207,100 @@ function litWindows(mat: THREE.MeshStandardMaterial): void {
   };
 }
 
+const TREE_TINTS = [0x8fca8a, 0x7fbf80, 0xa2d49a, 0x96cc8c, 0x88c492, 0xa9d7a0];
+const MAX_TREES = 22_000;
+
+function inside(poly: Pt[], x: number, y: number): boolean {
+  let hit = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i];
+    const [xj, yj] = poly[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
+  }
+  return hit;
+}
+
+/** Des arbres en boule dans les parcs : toujours aux mêmes endroits, et jamais trop nombreux. */
+function trees(city: CityData): THREE.InstancedMesh | null {
+  const boxes = city.parks.map((poly) => {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity, twice = 0;
+    poly.forEach(([x, y], i) => {
+      const [nx, ny] = poly[(i + 1) % poly.length];
+      twice += x * ny - nx * y;
+      minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+      minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+    });
+    const area = Math.abs(twice) / 2;
+    // les squares de quartier sont bien plantés, les grands espaces plus clairsemés
+    return { poly, minX, minY, w: maxX - minX, h: maxY - minY, area, want: area / (area < 60_000 ? 420 : 1500) };
+  });
+  const wanted = boxes.reduce((a, b) => a + b.want, 0);
+  if (wanted <= 0) return null;
+  const keep = Math.min(1, MAX_TREES / wanted);
+  let seed = 20260712;
+  const rnd = () => {
+    seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
+    return seed / 0x7fffffff;
+  };
+  const spots: { x: number; y: number; r: number; tint: number }[] = [];
+  for (const b of boxes) {
+    // on tire dans la boîte englobante : il faut d'autant plus d'essais que le parc la remplit mal
+    const tries = Math.round((b.want * keep * (b.w * b.h)) / Math.max(b.area, 1));
+    for (let i = 0; i < tries; i++) {
+      const x = b.minX + rnd() * b.w;
+      const y = b.minY + rnd() * b.h;
+      const r = (b.area < 60_000 ? 4.5 : 6) + rnd() * 4.5;
+      const tint = Math.floor(rnd() * TREE_TINTS.length);
+      if (inside(b.poly, x, y)) spots.push({ x, y, r, tint });
+    }
+  }
+  if (spots.length === 0) return null;
+  const mesh = new THREE.InstancedMesh(
+    new THREE.IcosahedronGeometry(1, 0),
+    new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }),
+    spots.length,
+  );
+  const m = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const c = new THREE.Color();
+  spots.forEach((s, i) => {
+    q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, s.r * 7);
+    m.compose(new THREE.Vector3(s.x, s.r * 0.95, -s.y), q, new THREE.Vector3(s.r, s.r * 1.15, s.r));
+    mesh.setMatrixAt(i, m);
+    mesh.setColorAt(i, c.set(TREE_TINTS[s.tint]));
+  });
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/** L'eau miroite doucement : de larges reflets clairs qui dérivent, pilotés par `userData.time`. */
+function shimmer(mat: THREE.MeshStandardMaterial): void {
+  const time = { value: 0 };
+  mat.userData.time = time;
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = time;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vWater;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWater = position.xz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uTime;\nvarying vec2 vWater;')
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        float w1 = sin(vWater.x * 0.021 + vWater.y * 0.009 + uTime * 0.55);
+        float w2 = sin(vWater.y * 0.027 - vWater.x * 0.006 - uTime * 0.4);
+        float glint = smoothstep(0.55, 1.0, w1 * w2 * 0.5 + 0.5);
+        diffuseColor.rgb += vec3(0.07, 0.065, 0.05) * glint + vec3(0.02) * w1;`,
+      );
+  };
+}
+
 export interface CityMesh {
   group: THREE.Group;
   buildings: THREE.Mesh;
+  /** à appeler à chaque image avec l'heure en secondes, pour faire vivre l'eau */
+  tick(seconds: number): void;
 }
 
 export function createCityMesh(city: CityData): CityMesh {
@@ -223,12 +314,17 @@ export function createCityMesh(city: CityData): CityMesh {
   ground.renderOrder = 0;
   group.add(ground);
   group.add(flatPolygons(city.parks, PALETTE.park, 0.3, 1));
-  group.add(flatPolygons(city.water, PALETTE.water, 0.3, 2));
+  const water = flatPolygons(city.water, PALETTE.water, 0.3, 2);
+  const waterMat = water.material as THREE.MeshStandardMaterial;
+  shimmer(waterMat);
+  group.add(water);
   group.add(roads(city));
   group.add(rails(city));
   const b = buildings(city);
   group.add(b);
-  return { group, buildings: b };
+  const t = trees(city);
+  if (t) group.add(t);
+  return { group, buildings: b, tick: (seconds) => { waterMat.userData.time.value = seconds; } };
 }
 
 /**

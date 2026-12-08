@@ -151,6 +151,7 @@ export function createView(container: HTMLElement, city: CityData): View {
 
   let disposed = false;
   const frame = (now: number) => {
+    mesh.tick(now / 1000);
     if (disposed) return;
     const elapsed = (now - last) / 1000;
     const dt = Math.min(0.1, elapsed);
