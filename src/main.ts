@@ -26,6 +26,7 @@ import { createTransitView } from './render/transitView';
 import { createRequestsPanel, requestTitle } from './ui/requestsPanel';
 import { createView, type View } from './render/scene';
 import { BALANCE } from './sim/balance';
+import { PERKS, contractTitle } from './sim/goals';
 import { Game, dateLabel, type GameState } from './sim/game';
 import { migrateState } from './sim/migrate';
 import { clearGame, exportSave, importSave, readSave, safeStorage, saveGame } from './sim/save';
@@ -352,6 +353,24 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
     }
     if (e.type === 'unlock') {
       toasts.show(`Le ${MODE_NAME[e.mode]} est débloqué !`, `Votre réseau transporte plus de ${int(BALANCE.modes[e.mode].unlockRiders)} voyageurs par mois.`, 9);
+    } else if (e.type === 'contract-new') {
+      toasts.show('🤝 La métropole propose un contrat', `${contractTitle(e.contract)} d’ici ${BALANCE.goals.months} mois : prime de ${euros(e.contract.reward)}. Sans pénalité s’il n’est pas tenu. Le suivi est dans Avancée.`, 11);
+    } else if (e.type === 'contract-kept') {
+      sound.play('reward');
+      confetti(ui, 60);
+      toasts.show('🤝 Contrat tenu !', `${contractTitle(e.contract)} : la métropole verse ${euros(e.contract.reward)}.`, 9);
+    } else if (e.type === 'contract-missed') {
+      toasts.show('Contrat arrivé à échéance', `${contractTitle(e.contract)} : ce sera pour une autre fois. Un nouveau contrat arrivera dans quelques mois.`, 8);
+    } else if (e.type === 'tier') {
+      sound.play('reward');
+      confetti(ui, 90);
+      toasts.show(`⭐ Palier ${e.tier} : ${int(e.tier * BALANCE.goals.tierRiders)} voyageurs par mois`, `Un bonus vous attend dans Avancée : ${PERKS[e.offer[0]].name} ou ${PERKS[e.offer[1]].name}.`, 12);
+    } else if (e.type === 'climate') {
+      const t = (v: number) => v.toFixed(v < 10 ? 1 : 0).replace('.', ',');
+      if (e.kept) {
+        confetti(ui, 50);
+        toasts.show(`🌿 Objectif climat de l’an ${e.year} tenu`, `${t(e.tonnes)} t de CO₂ évitées pour ${t(e.target)} visées. Prime de ${euros(e.reward)}, et un objectif un peu plus haut cette année.`, 10);
+      } else toasts.show(`🌿 Bilan climat de l’an ${e.year}`, `${t(e.tonnes)} t de CO₂ évitées pour ${t(e.target)} visées. L’objectif reste le même cette année.`, 9);
     } else if (e.type === 'milestone') {
       toasts.show(`${percent(e.share)} des habitants desservis`, 'La ville vous remercie : la subvention augmente.');
     } else if (e.type === 'request-new') {

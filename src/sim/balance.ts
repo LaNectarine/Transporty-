@@ -83,6 +83,7 @@ export interface Balance {
     /** arrêts confortables : prix en part du prix des arrêts de la ligne */
     comfort: { appeal: number; demand: number; cost: number };
   };
+  goals: import('./goals').GoalsRules;
   requests: {
     maxActive: number;
     /** part des demandes qui sont un défi de trajet (aller de a à b en un temps donné) */
@@ -179,6 +180,15 @@ export const BALANCE: Balance = {
     long: { capacity: 1.4, upkeep: 1.15, cost: 0.4 },
     night: { demand: 1.12, upkeep: 1.12, cost: 0.5, offCapacity: 1.5 },
     comfort: { appeal: 1.3, demand: 1.05, cost: 0.5 },
+  },
+  // Contrats de la métropole, paliers de réseau et objectif climat : des buts au long cours, sans fin de partie.
+  goals: {
+    firstMonth: 4,
+    gapMonths: 3,
+    months: 12,
+    tierRiders: 100_000,
+    perks: { subsidy: 150_000, fares: 1.03, upkeep: 0.96, demand: 1.03 },
+    climate: { firstKg: 20_000, growth: 1.3, rewardPerTonne: 1_000 },
   },
   requests: {
     maxActive: 3,

@@ -7,6 +7,7 @@ import { newlyEarned, newTally, type Achievement, type Tally } from './achieveme
 import { duel, forgetRival, type Round, type RoundId } from './duel';
 import { eventActive, newEventsState, scheduleEvent, servesEvent, type CityEvent, type EventsState } from './events';
 import { growCity, grownPop, type Growth } from './growth';
+import { contractValue, drawPerks, newGoalsState, perkFactors, proposeContract, tierOf, type Contract, type GoalsState, type GoalsView, type PerkId } from './goals';
 import { generateRequest, isSatisfied, newRequestsState, next, type Request, type RequestsState } from './requests';
 import { startStory, storyOf, storyRequest, type Story } from './stories';
 import { computeStats, type NetworkStats } from './ridership';
@@ -49,6 +50,8 @@ export interface GameState {
   history?: Record<number, [number, number][]>;
   /** parkings relais posés à l'entrée de la ville */
   parkings?: Stop[];
+  /** contrats de la métropole, paliers de réseau et objectif climat */
+  goals?: GoalsState;
 }
 
 export type GameEvent =
@@ -67,6 +70,11 @@ export type GameEvent =
   | { type: 'event-end'; event: CityEvent }
   | { type: 'growth'; added: number }
   | { type: 'achievement'; achievement: Achievement }
+  | { type: 'contract-new'; contract: Contract }
+  | { type: 'contract-kept'; contract: Contract }
+  | { type: 'contract-missed'; contract: Contract }
+  | { type: 'tier'; tier: number; offer: [PerkId, PerkId] }
+  | { type: 'climate'; year: number; kept: boolean; tonnes: number; target: number; reward: number }
   | { type: 'completed' }
   | { type: 'changed' };
 
@@ -149,6 +157,7 @@ export class Game {
     // les parties d'avant la gratuité n'ont pas ce champ
     this.state.free ??= { offered: false, on: false, months: 0, done: false };
     this.state.requests ??= newRequestsState();
+    this.state.goals ??= { ...newGoalsState(), nextAt: Math.max(BALANCE.goals.firstMonth, this.state.month + 1) };
     this.state.duel ??= [];
     this.state.events ??= newEventsState();
     this.state.growth ??= {};
@@ -172,7 +181,69 @@ export class Game {
 
   private compute(lines: Line[]): NetworkStats {
     const ev = this.state.events.current;
-    return computeStats(this.city, lines, this.state.free.on, eventActive(ev, this.state.month) ? ev.place : null, this.state.parkings ?? []);
+    return computeStats(this.city, lines, this.state.free.on, eventActive(ev, this.state.month) ? ev.place : null, this.state.parkings ?? [], perkFactors(this.state.goals?.perks));
+  }
+
+  /** Ce que les contrats regardent du réseau. */
+  goalsView(co2MonthKg = co2SavedKg(this.state.lines, this.stats.perLine)): GoalsView {
+    const s = this.state;
+    return { city: this.city, lines: s.lines, month: s.month, riders: this.stats.totalRiders, servedShare: this.stats.servedShare, co2Kg: s.co2 ?? 0, co2MonthKg };
+  }
+
+  /** Fin de mois : contrat tenu ou échu, nouveau contrat, palier de réseau, bilan climat de l'année. */
+  private stepGoals(co2MonthKg: number): void {
+    const s = this.state;
+    const g = (s.goals ??= newGoalsState());
+    const view = this.goalsView(co2MonthKg);
+    const c = g.contract;
+    if (c && contractValue(c, view) >= c.target) {
+      g.contract = null;
+      g.kept += 1;
+      g.nextAt = s.month + BALANCE.goals.gapMonths;
+      s.money += c.reward;
+      this.emit({ type: 'contract-kept', contract: c });
+    } else if (c && s.month > c.deadline) {
+      g.contract = null;
+      g.missed += 1;
+      g.nextAt = s.month + BALANCE.goals.gapMonths;
+      this.emit({ type: 'contract-missed', contract: c });
+    } else if (!c && s.month >= g.nextAt) {
+      const contract = proposeContract(g, view);
+      if (contract) {
+        g.contract = contract;
+        g.nextId += 1;
+        this.emit({ type: 'contract-new', contract });
+      } else g.nextAt = s.month + 1;
+    }
+    if (!g.offer && tierOf(view.riders) > g.tier) {
+      g.tier += 1;
+      g.offer = drawPerks(g);
+      this.emit({ type: 'tier', tier: g.tier, offer: g.offer });
+    }
+    // l'année se clôt en décembre : month est déjà passé à janvier
+    const year = Math.floor(s.month / 12);
+    if (year > g.climate.year) {
+      const rules = BALANCE.goals.climate;
+      const done = view.co2Kg - g.climate.startKg;
+      const kept = done >= g.climate.targetKg;
+      const reward = kept ? Math.round((g.climate.targetKg / 1000) * rules.rewardPerTonne) : 0;
+      if (s.lines.length > 0) this.emit({ type: 'climate', year: g.climate.year + 1, kept, tonnes: done / 1000, target: g.climate.targetKg / 1000, reward });
+      s.money += reward;
+      const next = kept ? Math.max(g.climate.targetKg * rules.growth, done * 1.1) : g.climate.targetKg;
+      g.climate = { year, targetKg: Math.round(next / 1000) * 1000, startKg: view.co2Kg, kept: g.climate.kept + (kept ? 1 : 0) };
+    }
+  }
+
+  /** Choisit l'un des deux bonus offerts par un palier de réseau. */
+  choosePerk(id: PerkId): boolean {
+    const g = this.state.goals;
+    if (!g?.offer || !g.offer.includes(id)) return false;
+    g.offer = undefined;
+    g.perks.push(id);
+    if (id === 'subsidy') this.state.money += BALANCE.goals.perks.subsidy;
+    this.stats = this.compute(this.state.lines);
+    this.emit({ type: 'changed' });
+    return true;
   }
 
   /** Verse la prime de l'événement en cours dès que son lieu est desservi. */
@@ -344,7 +415,8 @@ export class Game {
       h.push([Math.round(st.revenue), Math.round(st.upkeep)]);
       if (h.length > 12) h.shift();
     }
-    s.co2 = (s.co2 ?? 0) + co2SavedKg(s.lines, this.stats.perLine);
+    const co2Month = co2SavedKg(s.lines, this.stats.perLine);
+    s.co2 = (s.co2 ?? 0) + co2Month;
     this.emit({ type: 'month', net: balance.net });
 
     for (const mode of cityModes(this.city)) {
@@ -359,6 +431,7 @@ export class Game {
         this.emit({ type: 'milestone', share });
       }
     }
+    this.stepGoals(co2Month);
     const r = s.requests;
     // une histoire d'habitant à la fois, en plus des demandes ordinaires
     if (!r.story && s.month >= (r.storyAt ?? BALANCE.requests.storyFirstMonth)) {

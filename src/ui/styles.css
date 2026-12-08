@@ -2994,6 +2994,55 @@ div.goal,
   color: var(--signal);
 }
 
+.goal-head b {
+  white-space: nowrap;
+  flex: none;
+}
+
+.goal-head span {
+  min-width: 0;
+}
+
+.goal-note {
+  margin: -2px 2px 2px;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--ink-soft);
+}
+
+.perk-choice {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.perk {
+  display: grid;
+  gap: 3px;
+  align-content: start;
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(27, 42, 74, 0.14);
+  background: #fff;
+  text-align: left;
+  font-size: 12px;
+  line-height: 1.3;
+  transition: border-color 0.15s, transform 0.15s;
+}
+
+.perk:hover {
+  border-color: var(--mint);
+  transform: translateY(-1px);
+}
+
+.perk b {
+  font-size: 12.5px;
+}
+
+.perk span {
+  color: var(--ink-soft);
+}
+
 /* ---------- téléphone ---------- */
 .view {
   touch-action: none;
