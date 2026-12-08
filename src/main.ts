@@ -26,7 +26,8 @@ import { createTransitView } from './render/transitView';
 import { createRequestsPanel, requestTitle } from './ui/requestsPanel';
 import { createView, type View } from './render/scene';
 import { BALANCE } from './sim/balance';
-import { PERKS, contractTitle } from './sim/goals';
+import { contractTitle } from './sim/goals';
+import { showTier } from './ui/tierCard';
 import { Game, dateLabel, type GameState } from './sim/game';
 import { migrateState } from './sim/migrate';
 import { clearGame, exportSave, importSave, readSave, safeStorage, saveGame } from './sim/save';
@@ -364,7 +365,7 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
     } else if (e.type === 'tier') {
       sound.play('reward');
       confetti(ui, 90);
-      toasts.show(`⭐ Palier ${e.tier} : ${int(e.tier * BALANCE.goals.tierRiders)} voyageurs par mois`, `Un bonus vous attend dans Avancée : ${PERKS[e.offer[0]].name} ou ${PERKS[e.offer[1]].name}.`, 12);
+      showTier(ui, game, e.tier, e.offer);
     } else if (e.type === 'climate') {
       const t = (v: number) => v.toFixed(v < 10 ? 1 : 0).replace('.', ',');
       if (e.kept) {

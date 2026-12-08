@@ -3043,6 +3043,33 @@ div.goal,
   color: var(--ink-soft);
 }
 
+/* une carte de choix passe devant les annonces */
+.veil:has(.tier-card) {
+  z-index: 40;
+}
+
+.tier-card .perk-choice {
+  margin: 6px 0 2px;
+  gap: 10px;
+}
+
+.tier-card .perk {
+  padding: 14px;
+  font-size: 13.5px;
+}
+
+.tier-card .perk b {
+  font-size: 15px;
+}
+
+.tier-card .link {
+  justify-self: center;
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  text-decoration: underline;
+}
+
 /* ---------- téléphone ---------- */
 .view {
   touch-action: none;

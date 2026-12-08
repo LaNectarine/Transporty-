@@ -75,6 +75,7 @@ export function createJournal(
     const s = game.state;
     const active = s.requests.active.length + (s.events.current ? 1 : 0);
     questsTab.textContent = active > 0 ? `Quêtes · ${active}` : 'Quêtes';
+    progressTab.textContent = s.goals?.offer ? 'Avancée · 1' : 'Avancée';
     if (active === 0 && !empty.isConnected) quests.appendChild(empty);
     else if (active > 0) empty.remove();
     if (tab !== 'progress') return;
