@@ -1,6 +1,7 @@
 import { duel, type Round } from '../sim/duel';
 import type { Game } from '../sim/game';
 import { el, int, percent } from './dom';
+import { setLabel } from './icons';
 
 export function roundValue(r: Pick<Round, 'id' | 'max'>, v: number): string {
   if (r.id === 'districts') return `${int(v)} / ${int(r.max)}`;
@@ -17,7 +18,7 @@ export function createDuelPanel(parent: HTMLElement, hud: HTMLElement, game: Gam
   const render = () => {
     const rounds = duel(game.city, game.state.lines);
     const badges = game.state.duel.length;
-    button.textContent = `⚔ ${rival} · ${badges}/${rounds.length}`;
+    setLabel(button, `⚔ ${rival} · ${badges}/${rounds.length}`);
     button.classList.toggle('on', badges === rounds.length);
     if (!veil) return;
     const card = veil.firstElementChild as HTMLElement;

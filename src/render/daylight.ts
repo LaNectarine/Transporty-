@@ -32,7 +32,7 @@ const WEEK = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dima
 export function momentAt(days: number): { period: 'peak' | 'day' | 'off'; label: string } {
   const day = WEEK[((Math.floor(days) % 7) + 7) % 7];
   const t = ((days % 1) + 1) % 1;
-  if (day === 'Samedi' || day === 'Dimanche') return { period: 'off', label: `🎈 ${day} · week-end` };
+  if (day === 'Samedi' || day === 'Dimanche') return { period: 'off', label: `☀️ ${day} · week-end` };
   if (t < 0.12) return { period: 'peak', label: `🌅 ${day} · pointe du matin` };
   if (t < 0.42) return { period: 'day', label: `☀️ ${day} · journée` };
   if (t < 0.58) return { period: 'peak', label: `🌇 ${day} · pointe du soir` };

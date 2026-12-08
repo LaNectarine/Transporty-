@@ -26,6 +26,8 @@ import { createTransitView } from './render/transitView';
 import { createRequestsPanel, requestTitle } from './ui/requestsPanel';
 import { createView, type View } from './render/scene';
 import { BALANCE } from './sim/balance';
+import { contractTitle } from './sim/goals';
+import { showTier } from './ui/tierCard';
 import { Game, dateLabel, type GameState } from './sim/game';
 import { migrateState } from './sim/migrate';
 import { clearGame, exportSave, importSave, readSave, safeStorage, saveGame } from './sim/save';
@@ -114,6 +116,16 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
 
   const lines = createLinesView(view, game);
   const overlays = createOverlays(view, game.city, game);
+  // légende des pôles d'activité, visible avec le calque des destinations
+  const poleLegend = el('div', 'pole-legend panel hidden');
+  poleLegend.appendChild(el('b', '', 'Pôles d’activité'));
+  poleLegend.appendChild(el('span', '', 'part des destinations de la ville'));
+  for (const [cls, text] of [['missed', 'à desservir'], ['partial', 'en partie'], ['served', 'desservi']]) {
+    const item = el('span');
+    item.append(el('i', cls), document.createTextNode(text));
+    poleLegend.appendChild(item);
+  }
+  ui.appendChild(poleLegend);
   // les immeubles montent là où la ville a grandi
   const showGrowth = () => {
     const base = city.grid.pop;
@@ -183,6 +195,7 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
     activeMode: () => tool.active(),
     onOverlay: (o) => {
       overlays.set(o);
+      poleLegend.classList.toggle('hidden', o !== 'destinations');
       toolbar.refresh();
     },
     overlay: () => overlays.current(),
@@ -341,6 +354,24 @@ function startGame(app: HTMLElement, view: View, city: CityData, saved: GameStat
     }
     if (e.type === 'unlock') {
       toasts.show(`Le ${MODE_NAME[e.mode]} est débloqué !`, `Votre réseau transporte plus de ${int(BALANCE.modes[e.mode].unlockRiders)} voyageurs par mois.`, 9);
+    } else if (e.type === 'contract-new') {
+      toasts.show('🤝 La métropole propose un contrat', `${contractTitle(e.contract)} d’ici ${BALANCE.goals.months} mois : prime de ${euros(e.contract.reward)}. Sans pénalité s’il n’est pas tenu. Le suivi est dans Avancée.`, 11);
+    } else if (e.type === 'contract-kept') {
+      sound.play('reward');
+      confetti(ui, 60);
+      toasts.show('🤝 Contrat tenu !', `${contractTitle(e.contract)} : la métropole verse ${euros(e.contract.reward)}.`, 9);
+    } else if (e.type === 'contract-missed') {
+      toasts.show('Contrat arrivé à échéance', `${contractTitle(e.contract)} : ce sera pour une autre fois. Un nouveau contrat arrivera dans quelques mois.`, 8);
+    } else if (e.type === 'tier') {
+      sound.play('reward');
+      confetti(ui, 90);
+      showTier(ui, game, e.tier, e.offer);
+    } else if (e.type === 'climate') {
+      const t = (v: number) => v.toFixed(v < 10 ? 1 : 0).replace('.', ',');
+      if (e.kept) {
+        confetti(ui, 50);
+        toasts.show(`🌿 Objectif climat de l’an ${e.year} tenu`, `${t(e.tonnes)} t de CO₂ évitées pour ${t(e.target)} visées. Prime de ${euros(e.reward)}, et un objectif un peu plus haut cette année.`, 10);
+      } else toasts.show(`🌿 Bilan climat de l’an ${e.year}`, `${t(e.tonnes)} t de CO₂ évitées pour ${t(e.target)} visées. L’objectif reste le même cette année.`, 9);
     } else if (e.type === 'milestone') {
       toasts.show(`${percent(e.share)} des habitants desservis`, 'La ville vous remercie : la subvention augmente.');
     } else if (e.type === 'request-new') {

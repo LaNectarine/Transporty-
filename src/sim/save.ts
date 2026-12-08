@@ -36,6 +36,14 @@ function isState(s: unknown): s is GameState {
     Array.isArray(st.unlocked) &&
     st.unlocked.every((m) => MODES.includes(m)) &&
     Array.isArray(st.milestonesReached) &&
+    (st.goals === undefined ||
+      (!!st.goals &&
+        Number.isInteger(st.goals.tier) &&
+        Number.isInteger(st.goals.nextAt) &&
+        Number.isInteger(st.goals.seed) &&
+        Array.isArray(st.goals.perks) &&
+        !!st.goals.climate &&
+        Number.isFinite(st.goals.climate.targetKg))) &&
     (st.requests === undefined ||
       (!!st.requests &&
         Number.isInteger(st.requests.done) &&

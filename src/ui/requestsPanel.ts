@@ -6,6 +6,7 @@ import type { CityData } from '../city/types';
 import { travelMinutes } from '../sim/travel';
 import type { Line } from '../sim/types';
 import { el, euros, int } from './dom';
+import { avatar } from './icons';
 
 const WHO: Record<string, string> = {
   gare: 'Les voyageurs',
@@ -123,7 +124,7 @@ export function createRequestsPanel(
       const head = el('div', 'head');
       if (req.story) {
         const who = el('div', 'who');
-        who.append(el('span', 'avatar', req.story.avatar), el('small', '', `${req.story.who}, ${req.story.role} · étape ${req.story.step}/${req.story.of}`));
+        who.append(avatar(req.story.who), el('small', '', `${req.story.who}, ${req.story.role} · étape ${req.story.step}/${req.story.of}`));
         card.appendChild(who);
       }
       head.append(el('b', '', requestTitle(req)), close);

@@ -6,6 +6,7 @@ import { createConfirm } from './confirm';
 import { diagnose } from './diagnosis';
 import { el, euros, int, percent, signedEuros } from './dom';
 import { MODE_ICON } from './icons';
+import { polesWithinReach } from '../sim/poles';
 import { lineChart } from './lineChart';
 import { transfersOf } from '../sim/transfers';
 import { PERIOD_IDS, type PeriodId } from '../sim/types';
@@ -178,7 +179,7 @@ export function createLinePanel(
     });
     panel.lastElementChild!.querySelector('span')!.after(why);
     if (showWhy) {
-      const d = diagnose(line, stats, game.state.free.on);
+      const d = diagnose(line, stats, game.state.free.on, polesWithinReach(game.city, line));
       const box = el('div', 'diagnosis');
       const money = (label: string, value: number) => {
         const r = el('div', 'money');

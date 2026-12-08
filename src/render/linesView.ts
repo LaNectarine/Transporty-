@@ -177,10 +177,19 @@ export function createLinesView(view: View, game: Game): LinesView {
         // des véhicules longs se voient sur la carte
         new RoundedBoxGeometry(v.len * (line.upgrades?.includes('long') ? 1.45 : 1), v.h, v.w, 3, 1.4),
         new THREE.MeshStandardMaterial({
-          color: 0xfffdf8, emissive: line.color, emissiveIntensity: 0.55, roughness: 0.6, depthTest: false, transparent: true, opacity: alpha,
+          color: 0xfffdf8, emissive: line.color, emissiveIntensity: 0.3, roughness: 0.6, depthTest: false, transparent: true, opacity: alpha,
         }),
       );
       body.renderOrder = order + 4;
+      // une livrée : toit à la couleur de la ligne, bordé du blanc de la caisse
+      const len = v.len * (line.upgrades?.includes('long') ? 1.45 : 1);
+      const roof = new THREE.Mesh(
+        new RoundedBoxGeometry(len * 0.8, 0.4, v.w * 0.62, 2, 0.2),
+        new THREE.MeshBasicMaterial({ color: line.color, depthTest: false, transparent: true, opacity: alpha }),
+      );
+      roof.position.y = v.h / 2;
+      roof.renderOrder = order + 5;
+      body.add(roof);
       group.add(body);
       vehicles.push(body);
     }

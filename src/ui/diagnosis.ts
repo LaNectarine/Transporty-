@@ -16,11 +16,13 @@ export interface Diagnosis {
   issues: { title: string; text: string }[];
 }
 
+const share1 = (v: number) => `${(v * 100).toFixed(1).replace('.', ',')} %`;
+
 /** Habitants par kilomètre en dessous desquels un mode a du mal à se remplir. */
 const THIN: Record<Line['mode'], number> = { bus: 1500, boat: 1200, tram: 3500, metro: 6000, rer: 2500 };
 
 /** Explique le solde d'une ligne : la décomposition, puis les causes classées par manque à gagner. */
-export function diagnose(line: Line, st: LineStats, free: boolean): Diagnosis {
+export function diagnose(line: Line, st: LineStats, free: boolean, reach: { pole: { name: string; share: number }; distM: number }[] = []): Diagnosis {
   const m = BALANCE.modes[line.mode];
   const perRider = free ? BALANCE.free.compensation : BALANCE.fare;
   const km = Math.max(0.1, line.lengthM / 1000);
@@ -78,7 +80,11 @@ export function diagnose(line: Line, st: LineStats, free: boolean): Diagnosis {
     issues.push({
       weight: st.revenue * (1 / Math.max(0.05, st.destFactor) - 1),
       title: 'Peu de destinations',
-      text: `Seuls ${percent(st.destFactor)} des habitants desservis ont une raison de la prendre. Faites-la passer par des emplois, des commerces ou des facultés (calque « Destinations »), ou donnez-lui une correspondance.`,
+      text:
+        `Seuls ${percent(st.destFactor)} des habitants desservis ont une raison de la prendre. ` +
+        (reach.length > 0
+          ? `Prolongez-la jusqu’à ${reach.slice(0, 2).map((r) => `${r.pole.name} (${share1(r.pole.share)} des destinations de la ville, à ${int(Math.round(r.distM / 50) * 50)} m)`).join(' ou ')} : le calque « Destinations » montre ces pôles. Une correspondance aide aussi.`
+          : 'Faites-la passer par un pôle d’activités (calque « Destinations »), ou donnez-lui une correspondance.'),
     });
   }
 

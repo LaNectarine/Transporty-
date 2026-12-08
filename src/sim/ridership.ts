@@ -27,9 +27,11 @@ export function computeStats(
   event: { x: number; y: number } | null = null,
   /** parkings relais : leurs automobilistes se partagent entre les lignes qui s'arrêtent tout près */
   parkings: { x: number; y: number }[] = [],
+  /** bonus de palier : multiplicateurs de recettes, d'entretien des véhicules et de demande */
+  perks: { fare: number; upkeep: number; demand: number } = { fare: 1, upkeep: 1, demand: 1 },
 ): NetworkStats {
-  const perRider = free ? BALANCE.free.compensation : BALANCE.fare;
-  const boost = (free ? BALANCE.free.demandBoost : 1) * (city.demandScale ?? 1);
+  const perRider = (free ? BALANCE.free.compensation : BALANCE.fare) * perks.fare;
+  const boost = (free ? BALANCE.free.demandBoost : 1) * (city.demandScale ?? 1) * perks.demand;
   const g = city.grid;
   const cells = lines.map((l) => lineCells(city, l));
   // là où plusieurs lignes passent, les habitants se répartissent selon l'attrait de chaque mode
@@ -128,7 +130,7 @@ export function computeStats(
       parkingPop: parked[i],
       destFactor,
       revenue: riders * perRider,
-      upkeep: l.vehicles * t.upkeepVehicle + lengthKm * m.upkeepKm + overhead,
+      upkeep: l.vehicles * t.upkeepVehicle * perks.upkeep + lengthKm * m.upkeepKm + overhead,
       overhead,
     });
   });

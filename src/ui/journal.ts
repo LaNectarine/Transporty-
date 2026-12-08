@@ -3,9 +3,10 @@ import { BALANCE } from '../sim/balance';
 import { duel } from '../sim/duel';
 import { forgottenDistricts } from '../sim/forgotten';
 import type { Game } from '../sim/game';
+import { PERKS, contractProgress, contractStatus, contractTitle, perkText, tierOf } from '../sim/goals';
 import { STORIES } from '../sim/stories';
 import { cityModes, type Mode } from '../sim/types';
-import { el, int, percent } from './dom';
+import { el, euros, int, percent } from './dom';
 
 const kilo = (v: number) => (v >= 10_000 ? `${Math.round(v / 1000)} k` : int(v));
 const MODE_WORD: Record<Mode, string> = { bus: 'Bus', boat: 'Navette', tram: 'Tram', metro: 'Métro', rer: 'RER' };
@@ -74,6 +75,7 @@ export function createJournal(
     const s = game.state;
     const active = s.requests.active.length + (s.events.current ? 1 : 0);
     questsTab.textContent = active > 0 ? `Quêtes · ${active}` : 'Quêtes';
+    progressTab.textContent = s.goals?.offer ? 'Avancée · 1' : 'Avancée';
     if (active === 0 && !empty.isConnected) quests.appendChild(empty);
     else if (active > 0) empty.remove();
     if (tab !== 'progress') return;
@@ -81,7 +83,8 @@ export function createJournal(
     const riders = Math.round(game.stats.totalRiders / 1000);
     const k = [riders, s.unlocked.length, Math.round(game.stats.servedShare * 200), s.free.offered, s.free.on, s.free.months, s.free.done,
       s.duel.length, s.achievements.length, s.requests.done, s.requests.stories?.length, s.requests.timed, s.growth ? game.city.grid.pop.reduce((a, b) => a + b, 0) : 0,
-      ...forgotten.map((d) => `${d.name}:${d.unserved}`)].join('|');
+      ...forgotten.map((d) => `${d.name}:${d.unserved}`),
+      s.month, s.goals?.contract?.id, s.goals?.offer?.join('+'), s.goals?.tier, s.goals?.perks.length, Math.round((s.co2 ?? 0) / 100)].join('|');
     if (k === key) return;
     key = k;
     progress.replaceChildren();
@@ -101,6 +104,48 @@ export function createJournal(
     else if (f.on) goal('Gratuité : mois sans déficit', `${f.months} / ${BALANCE.free.monthsToWin}`, f.months / BALANCE.free.monthsToWin, { 'data-goal': 'free' });
     else if (f.offered) goal('Gratuité', 'Prête : bouton en haut', 1, { 'data-goal': 'free' });
     else goal('Vers la gratuité', `modes + ${percent(BALANCE.free.unlockShare)} desservis`, Math.min(s.unlocked.length / modes.length, 1) * 0.5 + Math.min(share / BALANCE.free.unlockShare, 1) * 0.5, { 'data-goal': 'free' });
+
+    // buts au long cours : un contrat de la métropole, le prochain palier du réseau, le climat de l'année
+    const g = s.goals;
+    if (g) {
+      const view = game.goalsView();
+      progress.appendChild(el('span', 'label', 'Contrat de la métropole'));
+      const c = g.contract;
+      if (c) {
+        const left = c.deadline - s.month + 1;
+        const place = c.place;
+        goal(`🤝 ${contractTitle(c)}`, contractStatus(c, view), contractProgress(c, view),
+          { 'data-goal': 'contract', title: place ? 'Cliquez pour voir le quartier.' : '' }, place ? () => opts.showDistrict?.(place) : undefined);
+        progress.appendChild(el('p', 'goal-note', `Prime de ${euros(c.reward)} · encore ${left} mois. Sans pénalité si le contrat n’est pas tenu.`));
+      } else progress.appendChild(el('p', 'empty', s.lines.length ? 'Le prochain contrat arrive bientôt.' : 'La métropole vous proposera un contrat une fois le réseau lancé.'));
+
+      progress.appendChild(el('span', 'label', 'Palier de réseau'));
+      const step = BALANCE.goals.tierRiders;
+      if (g.offer) {
+        progress.appendChild(el('p', 'goal-note', `Palier ${g.tier} franchi : ${kilo(g.tier * step)} voyageurs par mois. Choisissez un bonus.`));
+        const choice = el('div', 'perk-choice');
+        for (const id of g.offer) {
+          const b = el('button', 'perk', '', { 'data-perk': id });
+          b.append(el('b', '', `${PERKS[id].icon} ${PERKS[id].name}`), el('span', '', perkText(id)));
+          b.addEventListener('click', () => game.choosePerk(id));
+          choice.appendChild(b);
+        }
+        progress.appendChild(choice);
+      } else {
+        const nextTier = (Math.max(g.tier, tierOf(view.riders)) + 1) * step;
+        goal(`Palier ${g.tier + 1} : un bonus au choix`, `${kilo(view.riders)} / ${kilo(nextTier)} voy.`, view.riders / nextTier, { 'data-goal': 'tier' });
+      }
+      if (g.perks.length > 0) {
+        const names = [...new Set(g.perks)].map((id) => { const n = g.perks.filter((p) => p === id).length; return n > 1 ? `${PERKS[id].name} ×${n}` : PERKS[id].name; });
+        progress.appendChild(el('p', 'goal-note', `Bonus acquis : ${names.join(', ')}.`));
+      }
+
+      progress.appendChild(el('span', 'label', 'Objectif climat'));
+      const done = Math.max(0, (s.co2 ?? 0) - g.climate.startKg);
+      const months = 12 - (s.month % 12);
+      goal(`🌿 CO₂ évité, an ${g.climate.year + 1}`, `${(done / 1000).toFixed(done < 10_000 ? 1 : 0).replace('.', ',')} / ${int(g.climate.targetKg / 1000)} t`, done / g.climate.targetKg, { 'data-goal': 'climate' });
+      progress.appendChild(el('p', 'goal-note', `Prime de ${euros(Math.round((g.climate.targetKg / 1000) * BALANCE.goals.climate.rewardPerTonne))} au bilan de décembre · encore ${months} mois.`));
+    }
 
     // les quartiers où le plus d'habitants attendent encore un arrêt : un clic y emmène la caméra
     progress.appendChild(el('span', 'label', 'Quartiers oubliés'));
