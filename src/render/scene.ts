@@ -39,7 +39,7 @@ const SKY = {
   nightLight: new THREE.Color(0x8ea3e6),
   dayGround: new THREE.Color(0xd9dfe6),
   nightGround: new THREE.Color(0x26305a),
-  sun: new THREE.Color(0xfff1df),
+  sun: new THREE.Color(0xffedd6),
   moon: new THREE.Color(0x9db4ff),
   dusk: new THREE.Color(0xffa76a),
   dayBack: new THREE.Color(PALETTE.background),
@@ -71,7 +71,7 @@ export function createView(container: HTMLElement, city: CityData): View {
 
   const hemi = new THREE.HemisphereLight(0xffffff, 0xd9dfe6, 2.2);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xfff1df, 1.55);
+  const sun = new THREE.DirectionalLight(0xffedd6, 1.55);
   sun.castShadow = true;
   sun.shadow.mapSize.set(4096, 4096);
   sun.shadow.bias = -0.0004;
