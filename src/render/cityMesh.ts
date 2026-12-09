@@ -291,7 +291,9 @@ function shimmer(mat: THREE.MeshStandardMaterial): void {
         float w1 = sin(vWater.x * 0.021 + vWater.y * 0.009 + uTime * 0.55);
         float w2 = sin(vWater.y * 0.027 - vWater.x * 0.006 - uTime * 0.4);
         float glint = smoothstep(0.55, 1.0, w1 * w2 * 0.5 + 0.5);
-        diffuseColor.rgb += vec3(0.07, 0.065, 0.05) * glint + vec3(0.02) * w1;`,
+        // de loin, les reflets se fondent au lieu de dessiner une trame
+        float calm = clamp(1.0 - max(fwidth(vWater.x), fwidth(vWater.y)) * 0.08, 0.0, 1.0);
+        diffuseColor.rgb += (vec3(0.07, 0.065, 0.05) * glint + vec3(0.02) * w1) * calm;`,
       );
   };
 }
@@ -301,6 +303,8 @@ export interface CityMesh {
   buildings: THREE.Mesh;
   /** à appeler à chaque image avec l'heure en secondes, pour faire vivre l'eau */
   tick(seconds: number): void;
+  /** 0 = jour, 1 = nuit : les rues s'éclairent d'une lueur de réverbères */
+  setNight(night: number): void;
 }
 
 export function createCityMesh(city: CityData): CityMesh {
@@ -318,13 +322,22 @@ export function createCityMesh(city: CityData): CityMesh {
   const waterMat = water.material as THREE.MeshStandardMaterial;
   shimmer(waterMat);
   group.add(water);
-  group.add(roads(city));
+  const streets = roads(city);
+  const streetMat = streets.material as THREE.MeshStandardMaterial;
+  streetMat.emissive = new THREE.Color(0xffc27a);
+  streetMat.emissiveIntensity = 0;
+  group.add(streets);
   group.add(rails(city));
   const b = buildings(city);
   group.add(b);
   const t = trees(city);
   if (t) group.add(t);
-  return { group, buildings: b, tick: (seconds) => { waterMat.userData.time.value = seconds; } };
+  return {
+    group,
+    buildings: b,
+    tick: (seconds) => { waterMat.userData.time.value = seconds; },
+    setNight: (night) => { streetMat.emissiveIntensity = night * 0.36; },
+  };
 }
 
 /**

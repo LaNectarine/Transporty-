@@ -275,6 +275,7 @@ export function createView(container: HTMLElement, city: CityData): View {
       (scene.background as THREE.Color).copy(SKY.dayBack).lerp(SKY.nightBack, night).lerp(SKY.duskBack, dusk * 0.35);
       fog.color.copy(scene.background as THREE.Color);
       buildingMat.userData.night.value = night;
+      mesh.setNight(night);
       container.classList.toggle('night', night > 0.5);
     },
     setBuildingsFaded(faded: boolean) {
